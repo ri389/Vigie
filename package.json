@@ -2,6 +2,7 @@
   "name": "vigie",
   "private": true,
   "description": "Uptime monitoring service and public status page",
+  "license": "MIT",
   "packageManager": "pnpm@9.15.9",
   "engines": {
     "node": ">=22"

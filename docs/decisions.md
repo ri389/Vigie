@@ -18,6 +18,8 @@ n'est pas effacée : elle est marquée « Remplacée par ADR-XXX ».
 | [010](#adr-010--déploiement-sur-vps-avec-docker-compose-et-caddy)               | Déploiement sur VPS avec Docker Compose et Caddy                     | Acceptée |
 | [011](#adr-011--typescript-60-résolution-bundler-et-paquets-internes-en-source) | TypeScript 6.0, résolution « Bundler » et paquets internes en source | Acceptée |
 | [012](#adr-012--configuration-validée-au-démarrage-avec-zod)                    | Configuration validée au démarrage avec Zod                          | Acceptée |
+| [013](#adr-013--mise-en-pause-dun-moniteur-en-incident)                         | Mise en pause d'un moniteur en incident                              | Acceptée |
+| [014](#adr-014--règles-de-calcul-des-statistiques)                              | Règles de calcul des statistiques                                    | Acceptée |
 
 ---
 
@@ -226,3 +228,46 @@ sont définis une seule fois. Toutes les variables sont documentées dans
 
 **Conséquences.** Le code applicatif reçoit une configuration typée ; aucun
 accès direct à `process.env` en dehors des modules `env.ts`.
+
+## ADR-013 : Mise en pause d'un moniteur en incident
+
+**Contexte.** Si l'on met en pause un moniteur dont l'incident est ouvert, plus
+aucune vérification ne viendra le résoudre : l'incident resterait ouvert
+indéfiniment sur la page de statut.
+
+**Options.**
+
+- Laisser l'incident ouvert jusqu'à la reprise.
+- Le fermer en envoyant une alerte « résolu », ce qui serait faux : le service
+  n'est peut-être pas rétabli.
+- Le fermer sans alerte, avec un motif explicite.
+
+**Décision.** La pause ferme l'incident avec le motif `MONITOR_PAUSED`, sans
+notification. Seuls les motifs `INCIDENT_OPENED` et `RECOVERED` déclenchent une
+alerte (`shouldNotify`). À la reprise, le moniteur repart de l'état `PENDING`,
+compteur d'échecs à zéro. Un résultat qui arrive après la pause (vérification
+déjà en cours) est ignoré.
+
+**Conséquences.** L'historique reste cohérent et les alertes ne mentent jamais.
+
+## ADR-014 : Règles de calcul des statistiques
+
+**Contexte.** Plusieurs détails de calcul changent les chiffres affichés et
+doivent être explicites.
+
+**Décisions.**
+
+- **Temps de réponse** : moyenne et p95 calculés sur les vérifications réussies
+  uniquement. La durée d'un timeout est le délai configuré, pas une mesure du
+  service ; l'inclure fausserait les deux indicateurs.
+- **Percentile** : méthode du rang le plus proche (_nearest rank_). Le p95 est
+  toujours une valeur réellement observée, jamais une interpolation.
+- **Jours** : toutes les agrégations journalières utilisent des jours UTC.
+- **Affichage** : la disponibilité est arrondie à l'inférieur (99,996 % s'affiche
+  « 99,99 % ») pour ne jamais surévaluer le service.
+- **Barre d'historique** : un jour est « opérationnel » à partir de 99,5 %,
+  « dégradé » à partir de 95 %, en « panne » en dessous. Un échec isolé sur 2 880
+  vérifications (99,97 %) reste donc vert.
+- **Agrégats de plusieurs jours** : on additionne les compteurs puis on divise ;
+  on ne fait jamais la moyenne des pourcentages journaliers, qui donnerait le
+  même poids à un jour de 10 vérifications et à un jour de 2 880.

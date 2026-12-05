@@ -35,7 +35,7 @@ pnpm test
 ## Roadmap
 
 - [x] Step 0: Tooling, CI, development infrastructure
-- [ ] Step 1: Pure domain logic (incidents, uptime, statistics)
+- [x] Step 1: Pure domain logic (incidents, uptime, statistics)
 - [ ] Step 2: Database schema, migrations, seed
 - [ ] Step 3: Check worker
 - [ ] Step 4: Email and Telegram alerts
@@ -47,3 +47,7 @@ pnpm test
 ## Design decisions
 
 Every significant technical choice is recorded in [docs/decisions.md](docs/decisions.md).
+
+## License
+
+[MIT](LICENSE)
