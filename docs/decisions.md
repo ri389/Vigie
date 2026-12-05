@@ -1,0 +1,228 @@
+# Décisions techniques
+
+Ce journal consigne les choix structurants du projet, au format ADR allégé :
+contexte, options envisagées, décision et conséquences. Une décision remplacée
+n'est pas effacée : elle est marquée « Remplacée par ADR-XXX ».
+
+| #                                                                               | Décision                                                             | Statut   |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------- | -------- |
+| [001](#adr-001--monorepo-avec-pnpm-workspaces)                                  | Monorepo avec pnpm workspaces                                        | Acceptée |
+| [002](#adr-002--worker-séparé-bullmq-et-redis)                                  | Worker séparé, BullMQ et Redis                                       | Acceptée |
+| [003](#adr-003--domaine-métier-pur-dans-packagescore)                           | Domaine métier pur dans `packages/core`                              | Acceptée |
+| [004](#adr-004--disponibilité-calculée-par-vérifications)                       | Disponibilité calculée par vérifications                             | Acceptée |
+| [005](#adr-005--authentification-maison-à-un-administrateur)                    | Authentification maison à un administrateur                          | Acceptée |
+| [006](#adr-006--canaux-dalerte-globaux-et-outbox)                               | Canaux d'alerte globaux et outbox                                    | Acceptée |
+| [007](#adr-007--rétention-par-purge-par-lots-et-agrégats-journaliers)           | Rétention : purge par lots et agrégats journaliers                   | Acceptée |
+| [008](#adr-008--tailwind-shadcnui-et-recharts)                                  | Tailwind, shadcn/ui et Recharts                                      | Acceptée |
+| [009](#adr-009--tests-dintégration-avec-testcontainers)                         | Tests d'intégration avec Testcontainers                              | Acceptée |
+| [010](#adr-010--déploiement-sur-vps-avec-docker-compose-et-caddy)               | Déploiement sur VPS avec Docker Compose et Caddy                     | Acceptée |
+| [011](#adr-011--typescript-60-résolution-bundler-et-paquets-internes-en-source) | TypeScript 6.0, résolution « Bundler » et paquets internes en source | Acceptée |
+| [012](#adr-012--configuration-validée-au-démarrage-avec-zod)                    | Configuration validée au démarrage avec Zod                          | Acceptée |
+
+---
+
+## ADR-001 : Monorepo avec pnpm workspaces
+
+**Contexte.** Le projet comporte deux applications (web, worker) qui partagent du
+code : logique métier, accès aux données, schémas de configuration et de files.
+
+**Options.**
+
+- _pnpm workspaces seul_ : rapide, résolution stricte des dépendances (un paquet ne
+  peut pas utiliser une dépendance qu'il ne déclare pas).
+- _pnpm + Turborepo_ : cache des tâches et exécution incrémentale, mais une couche
+  de configuration supplémentaire.
+- _npm workspaces_ : rien à installer, mais plus lent et plus permissif.
+
+**Décision.** pnpm workspaces seul.
+
+**Conséquences.** À l'échelle de 2 applications et 3 paquets, les tâches restent
+rapides sans cache. Turborepo pourra s'ajouter plus tard sans réorganiser le dépôt.
+
+## ADR-002 : Worker séparé, BullMQ et Redis
+
+**Contexte.** Les vérifications doivent tourner en continu, indépendamment du
+trafic web. Une application Next.js n'est pas faite pour exécuter des tâches
+planifiées de longue durée, surtout si elle est répliquée.
+
+**Options.**
+
+- _Cron dans l'application web_ : simple, mais doublons dès qu'on a deux instances
+  et aucune reprise sur erreur.
+- _Worker + planification en base (polling Postgres)_ : une dépendance de moins,
+  mais il faut réécrire verrous, reprises et concurrence.
+- _Worker + BullMQ/Redis_ : planification répétée (`upsertJobScheduler`),
+  retries avec backoff, concurrence réglable, outillage mûr.
+
+**Décision.** Worker Node.js séparé, BullMQ sur Redis. Postgres reste la source de
+vérité : Redis ne contient que des files. L'application web signale les
+modifications de moniteurs via une file `control`, et le worker réconcilie aussi
+la base et les plannings au démarrage puis toutes les 5 minutes.
+
+**Conséquences.** Un service de plus à opérer (Redis, en `noeviction`, comme
+l'exige BullMQ). En contrepartie, la perte d'un message ou un Redis vidé ne
+provoque pas de dérive durable : la réconciliation reconstruit l'état.
+
+## ADR-003 : Domaine métier pur dans `packages/core`
+
+**Contexte.** Les règles qui comptent (ouverture d'incident après N échecs,
+résolution, calcul de disponibilité, percentiles) doivent être fiables et
+testables isolément.
+
+**Options.**
+
+- Logique dans les handlers du worker, testée avec Prisma/Redis mockés.
+- Paquet de domaine pur, sans aucune dépendance d'infrastructure.
+
+**Décision.** `packages/core` ne dépend ni de Prisma, ni de BullMQ, ni de Next.js.
+La machine d'incidents est une fonction pure
+`evaluate(state, result, config) → { nextState, events }`. Le worker se charge des
+entrées-sorties : lecture de l'état, persistance, envoi des notifications.
+
+**Conséquences.** Tests unitaires rapides et exhaustifs. Le worker reste une
+couche mince d'orchestration.
+
+## ADR-004 : Disponibilité calculée par vérifications
+
+**Contexte.** « Disponibilité » peut se définir de plusieurs façons, et la
+définition retenue change les chiffres affichés publiquement.
+
+**Options.**
+
+- _Par vérifications_ : `vérifications réussies / vérifications totales`.
+- _Par durée d'incident_ : `1 − durée en incident / période`.
+
+**Décision.** Par vérifications.
+
+**Conséquences.** Le calcul est exact et s'agrège trivialement par jour
+(`DailyStat.upChecks / totalChecks`). Les échecs isolés qui n'ouvrent pas
+d'incident (sous le seuil N) comptent quand même comme indisponibilité : le
+chiffre est plus honnête qu'un calcul basé sur les incidents.
+
+## ADR-005 : Authentification maison à un administrateur
+
+**Contexte.** La v1 n'a qu'un seul utilisateur : l'administrateur.
+
+**Options.**
+
+- _Auth.js v5 (credentials)_ : standard, mais lourd et peu adapté au mode
+  identifiant + mot de passe ; utile surtout pour OAuth.
+- _Session maison_ : mot de passe haché en argon2, cookie de session signé
+  (`jose`), `httpOnly`, `secure`, `sameSite=lax`.
+
+**Décision.** Session maison. Le compte administrateur est créé par le seed à
+partir des variables d'environnement.
+
+**Conséquences.** Peu de code, entièrement maîtrisé et explicable. Passer à
+Auth.js deviendra pertinent si OAuth ou le multi-utilisateur arrivent.
+
+## ADR-006 : Canaux d'alerte globaux et outbox
+
+**Contexte.** Les alertes (email, Telegram) ne doivent ni se perdre ni partir en
+double, même si le worker redémarre au mauvais moment.
+
+**Options de routage.** Canaux globaux, ou canaux choisis par moniteur.
+
+**Décision.**
+
+- Routage : chaque incident notifie tous les canaux actifs.
+- Fiabilité : patron _outbox_. Les lignes `Notification` sont écrites dans la
+  même transaction que l'ouverture ou la fermeture de l'incident, puis envoyées
+  par une file avec retries. Une contrainte unique
+  `(incidentId, channelId, event)` garantit l'idempotence.
+
+**Conséquences.** Le routage par moniteur pourra s'ajouter avec une table de
+liaison, sans changer le mécanisme d'envoi.
+
+## ADR-007 : Rétention par purge par lots et agrégats journaliers
+
+**Contexte.** Un moniteur vérifié toutes les 30 s produit 2 880 résultats par
+jour. Avec une vingtaine de moniteurs, on dépasse 1,7 M de lignes par mois.
+
+**Options.**
+
+- _Purge par lots_ : `DELETE` des résultats de plus de 30 jours, par tranches.
+- _Partitionnement mensuel natif_ : suppression instantanée par `DROP PARTITION`,
+  mais Prisma le gère mal (migrations SQL manuelles, job de création des
+  partitions).
+- _TimescaleDB_ : très adapté aux séries temporelles, mais surdimensionné ici.
+
+**Décision.** Détail conservé 30 jours, purge quotidienne par lots. Agrégats
+journaliers (`DailyStat` : total, réussites, moyenne, p95) conservés
+indéfiniment. Index `(monitorId, checkedAt DESC)` pour les lectures, `(checkedAt)`
+pour la purge.
+
+**Conséquences.** Les p95 sur 7 et 30 jours se calculent sur le détail ; la barre
+de 90 jours lit les agrégats. Si le volume augmente fortement, le
+partitionnement reste une évolution possible.
+
+## ADR-008 : Tailwind, shadcn/ui et Recharts
+
+**Contexte.** Il faut une interface d'administration soignée sans y passer un
+temps disproportionné, et une page de statut légère qui fonctionne sans JS.
+
+**Décision.** Tailwind CSS partout ; quelques composants shadcn/ui pour
+l'administration ; Recharts pour les courbes de temps de réponse. La page de
+statut n'utilise que des Server Components et du HTML/SVG statique.
+
+**Alternatives écartées.** CSS Modules + uPlot : plus léger, plus lent à
+développer.
+
+## ADR-009 : Tests d'intégration avec Testcontainers
+
+**Contexte.** Les repositories et l'index unique partiel (« un seul incident
+ouvert par moniteur ») doivent être testés sur un vrai Postgres.
+
+**Options.** Testcontainers, ou un service Postgres déclaré dans GitHub Actions.
+
+**Décision.** Testcontainers : chaque suite démarre son propre Postgres, de la même
+façon en local et en CI.
+
+**Conséquences.** Docker est requis pour lancer les tests d'intégration ; les
+tests unitaires restent indépendants.
+
+## ADR-010 : Déploiement sur VPS avec Docker Compose et Caddy
+
+**Contexte.** Le service doit tourner en permanence (worker + Redis) à coût
+réduit, et illustrer la partie « infra » du portfolio.
+
+**Options.** Plateforme managée (Railway, Fly.io) ou VPS.
+
+**Décision.** VPS avec Docker Compose ; Caddy en reverse proxy (HTTPS
+automatique) ; images construites par la CI et publiées sur GitHub Container
+Registry.
+
+**Conséquences.** L'exploitation (mises à jour, sauvegardes de Postgres) est à
+notre charge et documentée dans le README.
+
+## ADR-011 : TypeScript 6.0, résolution « Bundler » et paquets internes en source
+
+**Contexte.** TypeScript 7 est sorti, mais `typescript-eslint` (8.x) ne supporte que
+`< 6.1`. Par ailleurs, tout le code passe par un outil de build : Next.js pour le
+web, un bundler pour le worker, Vitest pour les tests.
+
+**Décision.**
+
+- TypeScript épinglé en `~6.0.x` jusqu'à ce que l'écosystème de lint supporte la 7.
+- `moduleResolution: "Bundler"` : pas d'extensions `.js` dans les imports.
+- Les paquets internes (`@vigie/*`) exposent directement leurs sources `.ts`
+  (« internal packages ») : aucune étape de build intermédiaire. Next.js les
+  transpile via `transpilePackages`, le worker est empaqueté pour la production.
+
+**Conséquences.** Démarrage et rechargement à chaud simples. Les paquets internes
+ne sont pas publiables tels quels sur npm, ce qui n'est pas un objectif.
+
+## ADR-012 : Configuration validée au démarrage avec Zod
+
+**Contexte.** Une variable d'environnement manquante ou mal formée doit faire
+échouer le démarrage immédiatement, avec un message clair, plutôt que de
+provoquer une erreur obscure plus tard.
+
+**Décision.** Chaque application définit un schéma Zod de son environnement et
+l'analyse au démarrage avec `parseEnv` (`@vigie/shared`), qui liste toutes les
+erreurs d'un coup. Les champs communs (URL Postgres, URL Redis, niveau de log)
+sont définis une seule fois. Toutes les variables sont documentées dans
+`.env.example`.
+
+**Conséquences.** Le code applicatif reçoit une configuration typée ; aucun
+accès direct à `process.env` en dehors des modules `env.ts`.
