@@ -4,7 +4,7 @@ import { safeAdminRedirect } from '@/lib/safe-redirect';
 import { getSession } from '@/server/session';
 import { LoginForm } from './login-form';
 
-export const metadata: Metadata = { title: 'Sign in', robots: { index: false } };
+export const metadata: Metadata = { title: 'Connexion', robots: { index: false } };
 
 export default async function LoginPage({
   searchParams,
@@ -17,7 +17,7 @@ export default async function LoginPage({
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-5 py-16">
       <p className="font-expanded text-3xl font-semibold tracking-[-0.03em]">Vigie</p>
-      <h1 className="text-muted mt-2">Sign in to manage your monitors.</h1>
+      <h1 className="text-muted mt-2">Connectez-vous pour gérer vos moniteurs.</h1>
       <LoginForm next={next} />
     </main>
   );

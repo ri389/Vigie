@@ -30,7 +30,7 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
   const email = formText(formData, 'email').trim().toLowerCase();
   const password = formText(formData, 'password');
   if (!email || !password) {
-    return { error: 'Enter your email and password.', email };
+    return { error: 'Saisissez votre adresse email et votre mot de passe.', email };
   }
 
   const limitKey = `login:${await clientIp()}`;
@@ -38,7 +38,7 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
   if (!limit.allowed) {
     const minutes = Math.ceil(limit.retryAfterSeconds / 60);
     return {
-      error: `Too many attempts. Try again in ${String(minutes)} minute${minutes > 1 ? 's' : ''}.`,
+      error: `Trop de tentatives. Réessayez dans ${String(minutes)} minute${minutes > 1 ? 's' : ''}.`,
       email,
     };
   }
@@ -47,7 +47,7 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
   dummyHash ??= hashPassword('vigie-dummy-password');
   const valid = await verifyPassword(admin?.passwordHash ?? (await dummyHash), password);
   if (!admin || !valid) {
-    return { error: 'Incorrect email or password.', email };
+    return { error: 'Adresse email ou mot de passe incorrect.', email };
   }
 
   await resetRateLimit(limitKey);

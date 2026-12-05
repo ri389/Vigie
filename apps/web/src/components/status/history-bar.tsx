@@ -1,23 +1,23 @@
 import type { HistoryDay } from '@vigie/core';
 import { formatUptime } from '@vigie/core';
-import { formatDayKey } from '@/lib/format';
+import { formatShortDayKey, plural } from '@/lib/format';
 import { DAY_SIGNAL } from './signal';
 
 function describe(history: readonly HistoryDay[]): string {
   const count = (health: HistoryDay['health']) => history.filter((d) => d.health === health).length;
   const parts = [
-    `${String(count('OPERATIONAL'))} days operational`,
-    `${String(count('DEGRADED'))} degraded`,
-    `${String(count('OUTAGE'))} with an outage`,
-    `${String(count('NO_DATA'))} without data`,
+    plural(count('OPERATIONAL'), 'jour opérationnel', 'jours opérationnels'),
+    plural(count('DEGRADED'), 'dégradé'),
+    `${String(count('OUTAGE'))} avec une panne`,
+    `${String(count('NO_DATA'))} sans données`,
   ];
-  return `Last ${String(history.length)} days: ${parts.join(', ')}.`;
+  return `${String(history.length)} derniers jours : ${parts.join(', ')}.`;
 }
 
 function tooltip(day: HistoryDay): string {
   return day.uptime === null
-    ? `${formatDayKey(day.day)}: no data`
-    : `${formatDayKey(day.day)}: ${formatUptime(day.uptime)} uptime`;
+    ? `${formatShortDayKey(day.day)} : aucune donnée`
+    : `${formatShortDayKey(day.day)} : ${formatUptime(day.uptime)} de disponibilité`;
 }
 
 /**
@@ -40,8 +40,8 @@ export function HistoryBar({ history }: { history: readonly HistoryDay[] }) {
         ))}
       </div>
       <div aria-hidden="true" className="text-muted mt-2 flex justify-between text-xs">
-        <span>{history.length} days ago</span>
-        <span>Today</span>
+        <span>Il y a {history.length} jours</span>
+        <span>Aujourd’hui</span>
       </div>
     </div>
   );

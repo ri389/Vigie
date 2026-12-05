@@ -14,8 +14,8 @@ describe('formatDuration', () => {
     [12 * 60_000 + 59_000, '12 min'],
     [2 * 3_600_000, '2 h'],
     [2 * 3_600_000 + 5 * 60_000, '2 h 5 min'],
-    [3 * 86_400_000, '3 d'],
-    [3 * 86_400_000 + 4 * 3_600_000, '3 d 4 h'],
+    [3 * 86_400_000, '3 j'],
+    [3 * 86_400_000 + 4 * 3_600_000, '3 j 4 h'],
     [-5_000, '0 s'],
   ])('formats %d ms as "%s"', (ms, expected) => {
     expect(formatDuration(ms)).toBe(expected);
@@ -36,21 +36,21 @@ describe('buildIncidentAlert', () => {
     startedAt: new Date('2026-01-01T10:00:00Z'),
     resolvedAt: null,
     errorKind: 'UNEXPECTED_STATUS',
-    errorMessage: 'Expected HTTP 200, got 503',
+    errorMessage: 'HTTP 200 attendu, 503 reçu',
     statusPageUrl: 'https://status.example.com/status/main',
   };
 
   it('describes an outage with its cause', () => {
     expect(buildIncidentAlert(base)).toEqual({
-      subject: '[Vigie] DOWN: Portfolio',
+      subject: '[Vigie] EN PANNE : Portfolio',
       text: [
-        '🔴 Portfolio is down.',
+        '🔴 Portfolio est en panne.',
         '',
-        'URL: https://example.com',
-        'Since: 2026-01-01 10:00 UTC',
-        'Cause: Unexpected HTTP status (Expected HTTP 200, got 503)',
+        'URL : https://example.com',
+        'Depuis : 2026-01-01 10:00 UTC',
+        'Cause : Statut HTTP inattendu (HTTP 200 attendu, 503 reçu)',
         '',
-        'Status page: https://status.example.com/status/main',
+        'Page de statut : https://status.example.com/status/main',
       ].join('\n'),
     });
   });
@@ -63,13 +63,13 @@ describe('buildIncidentAlert', () => {
       statusPageUrl: null,
     });
     expect(message).toEqual({
-      subject: '[Vigie] RECOVERED: Portfolio',
+      subject: '[Vigie] RÉTABLI : Portfolio',
       text: [
-        '🟢 Portfolio is back up.',
+        '🟢 Portfolio fonctionne de nouveau.',
         '',
-        'URL: https://example.com',
-        'Down from 2026-01-01 10:00 UTC to 2026-01-01 11:05 UTC',
-        'Duration: 1 h 5 min',
+        'URL : https://example.com',
+        'En panne du 2026-01-01 10:00 UTC au 2026-01-01 11:05 UTC',
+        'Durée : 1 h 5 min',
       ].join('\n'),
     });
   });

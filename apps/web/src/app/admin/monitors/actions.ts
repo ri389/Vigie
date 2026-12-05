@@ -11,6 +11,7 @@ import {
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { formText, formTexts } from '@/lib/form-data';
+import { frenchErrors, monitorFieldMessage } from '@/lib/validation-messages';
 import { getDb } from '@/server/db';
 import { notifyMonitorChanged } from '@/server/redis';
 import { requireAdmin } from '@/server/session';
@@ -53,23 +54,26 @@ function toNumber(value: string): number {
 }
 
 function validate(values: MonitorFormValues) {
-  const result = monitorConfigSchema.safeParse({
-    name: values.name,
-    url: values.url,
-    method: values.method,
-    intervalSeconds: toNumber(values.intervalSeconds),
-    timeoutMs: Math.round(toNumber(values.timeoutSeconds) * 1000),
-    expectedStatus: toNumber(values.expectedStatus),
-    keyword: values.keyword,
-    failureThreshold: toNumber(values.failureThreshold),
-  });
+  const result = monitorConfigSchema.safeParse(
+    {
+      name: values.name,
+      url: values.url,
+      method: values.method,
+      intervalSeconds: toNumber(values.intervalSeconds),
+      timeoutMs: Math.round(toNumber(values.timeoutSeconds) * 1000),
+      expectedStatus: toNumber(values.expectedStatus),
+      keyword: values.keyword,
+      failureThreshold: toNumber(values.failureThreshold),
+    },
+    frenchErrors,
+  );
   if (result.success) return { config: result.data, errors: {} };
 
   const errors: MonitorFormState['errors'] = {};
   for (const issue of result.error.issues) {
     const field = issue.path[0] === 'timeoutMs' ? 'timeoutSeconds' : issue.path[0];
     const key = (typeof field === 'string' ? field : 'form') as keyof MonitorFormState['errors'];
-    errors[key] ??= issue.message;
+    errors[key] ??= monitorFieldMessage(key, issue);
   }
   return { config: null, errors };
 }
@@ -95,7 +99,7 @@ export async function saveMonitor(
   if (id === null) {
     id = (await createMonitor(db, config, values.statusPageIds)).id;
   } else if (!(await updateMonitor(db, id, config, values.statusPageIds))) {
-    return { values, errors: { form: 'This monitor no longer exists.' } };
+    return { values, errors: { form: 'Ce moniteur n’existe plus.' } };
   }
   await afterChange(id);
   redirect(`/admin/monitors/${id}`);

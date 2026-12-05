@@ -17,28 +17,30 @@ describe('summarizeOverall', () => {
   it('reports that everything runs', () => {
     expect(summarizeOverall(services('operational', 'operational', 'pending'))).toEqual({
       state: 'operational',
-      headline: 'All services are running.',
+      headline: 'Tous les services fonctionnent.',
     });
   });
 
   it('names the only failing service', () => {
     expect(summarizeOverall(services('operational', 'down'))).toEqual({
       state: 'partial-outage',
-      headline: 'Service 2 is down.',
+      headline: 'Service 2 est en panne.',
     });
   });
 
   it('counts several failing services', () => {
     expect(summarizeOverall(services('down', 'operational', 'down'))).toEqual({
       state: 'partial-outage',
-      headline: '2 services are down.',
+      headline: '2 services sont en panne.',
     });
   });
 
   it('reports a major outage when every active service is down', () => {
     expect(summarizeOverall(services('down', 'down', 'paused')).state).toBe('major-outage');
-    expect(summarizeOverall(services('down', 'down')).headline).toBe('All services are down.');
-    expect(summarizeOverall(services('down')).headline).toBe('Service 1 is down.');
+    expect(summarizeOverall(services('down', 'down')).headline).toBe(
+      'Tous les services sont en panne.',
+    );
+    expect(summarizeOverall(services('down')).headline).toBe('Service 1 est en panne.');
   });
 
   it('ignores paused services', () => {
@@ -49,12 +51,12 @@ describe('summarizeOverall', () => {
   it('says monitoring is starting when no service has been checked yet', () => {
     expect(summarizeOverall(services('pending', 'pending'))).toEqual({
       state: 'pending',
-      headline: 'Monitoring is starting.',
+      headline: 'La surveillance démarre.',
     });
   });
 
   it('handles a page without services', () => {
-    expect(summarizeOverall([]).headline).toBe('No services are being monitored.');
+    expect(summarizeOverall([]).headline).toBe('Aucun service n’est surveillé.');
   });
 });
 

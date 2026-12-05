@@ -52,7 +52,7 @@ describe('classifyFetchError', () => {
     expect(classifyFetchError(new Error('weird'))).toEqual({ kind: 'UNKNOWN', message: 'weird' });
     expect(classifyFetchError('not an error')).toEqual({
       kind: 'UNKNOWN',
-      message: 'Unknown error',
+      message: 'Erreur inconnue',
     });
   });
 });

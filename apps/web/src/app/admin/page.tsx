@@ -5,7 +5,7 @@ import { formatDateTime, formatMs } from '@/lib/format';
 import { listMonitors } from '@/server/admin-queries';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Monitors' };
+export const metadata = { title: 'Moniteurs' };
 
 export default async function MonitorsPage() {
   const monitors = await listMonitors();
@@ -13,15 +13,15 @@ export default async function MonitorsPage() {
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-expanded text-3xl font-semibold tracking-[-0.03em]">Monitors</h1>
+        <h1 className="font-expanded text-3xl font-semibold tracking-[-0.03em]">Moniteurs</h1>
         <Link href="/admin/monitors/new" className="btn-primary">
-          Add monitor
+          Ajouter un moniteur
         </Link>
       </div>
 
       {monitors.length === 0 ? (
         <p className="text-muted border-rule mt-8 border-t py-8">
-          No monitors yet. Add one to start checking a website or an API.
+          Aucun moniteur pour l’instant. Ajoutez-en un pour surveiller un site ou une API.
         </p>
       ) : (
         <div className="mt-8 overflow-x-auto">
@@ -29,19 +29,19 @@ export default async function MonitorsPage() {
             <thead className="text-muted">
               <tr>
                 <th scope="col" className="py-2 pr-4 font-normal">
-                  Monitor
+                  Moniteur
                 </th>
                 <th scope="col" className="py-2 pr-4 font-normal">
-                  State
+                  État
                 </th>
                 <th scope="col" className="py-2 pr-4 font-normal">
-                  Uptime 24 h
+                  Disponibilité 24 h
                 </th>
                 <th scope="col" className="py-2 pr-4 font-normal">
-                  Avg response 24 h
+                  Réponse moyenne 24 h
                 </th>
                 <th scope="col" className="py-2 font-normal">
-                  Last check
+                  Dernière vérification
                 </th>
               </tr>
             </thead>
@@ -65,7 +65,7 @@ export default async function MonitorsPage() {
                     <td className="py-3 pr-4">{formatUptime(day ? uptimeRatio(day) : null)}</td>
                     <td className="py-3 pr-4">{formatMs(day?.avgResponseMs ?? null)}</td>
                     <td className="text-muted py-3">
-                      {monitor.lastCheckedAt ? formatDateTime(monitor.lastCheckedAt) : 'Never'}
+                      {monitor.lastCheckedAt ? formatDateTime(monitor.lastCheckedAt) : 'Jamais'}
                     </td>
                   </tr>
                 );

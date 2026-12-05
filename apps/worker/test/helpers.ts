@@ -42,6 +42,6 @@ export function downResult(): CheckResult {
     statusCode: 503,
     responseTimeMs: 40,
     errorKind: 'UNEXPECTED_STATUS',
-    errorMessage: 'Expected HTTP 200, got 503',
+    errorMessage: 'HTTP 200 attendu, 503 reçu',
   };
 }

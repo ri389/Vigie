@@ -1,12 +1,12 @@
 import { buildChart, type ChartPoint } from '@/lib/chart';
 
-const tickTime = new Intl.DateTimeFormat('en-GB', {
+const tickTime = new Intl.DateTimeFormat('fr-FR', {
   timeZone: 'UTC',
   hour: '2-digit',
   minute: '2-digit',
   hourCycle: 'h23',
 });
-const tickDay = new Intl.DateTimeFormat('en-GB', {
+const tickDay = new Intl.DateTimeFormat('fr-FR', {
   timeZone: 'UTC',
   day: 'numeric',
   month: 'short',
@@ -97,22 +97,22 @@ export function ResponseChart({
             textAnchor="middle"
             className="fill-muted text-sm"
           >
-            No successful checks in this period
+            Aucune vérification réussie sur cette période
           </text>
         )}
       </svg>
       <figcaption className="text-muted mt-2 flex gap-6 text-sm">
         <span className="flex items-center gap-2">
-          <span aria-hidden="true" className="bg-ink inline-block h-0.5 w-5" /> Average
+          <span aria-hidden="true" className="bg-ink inline-block h-0.5 w-5" /> Moyenne
         </span>
         <span className="flex items-center gap-2">
           <span
             aria-hidden="true"
             className="border-warn inline-block w-5 border-t-2 border-dashed"
           />{' '}
-          95th percentile
+          95e centile
         </span>
-        <span>Times in UTC</span>
+        <span>Heures en UTC</span>
       </figcaption>
     </figure>
   );

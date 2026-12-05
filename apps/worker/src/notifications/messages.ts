@@ -22,7 +22,7 @@ export function formatUtc(date: Date): string {
   return `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 }
 
-/** Compact human duration: "45 s", "12 min", "2 h 5 min", "3 d 4 h". */
+/** Compact human duration (French units): "45 s", "12 min", "2 h 5 min", "3 j 4 h". */
 export function formatDuration(ms: number): string {
   const totalSeconds = Math.max(0, Math.round(ms / 1000));
   if (totalSeconds < 60) return `${String(totalSeconds)} s`;
@@ -35,35 +35,38 @@ export function formatDuration(ms: number): string {
   const days = Math.floor(hours / 24);
   const remainingHours = hours % 24;
   return remainingHours === 0
-    ? `${String(days)} d`
-    : `${String(days)} d ${String(remainingHours)} h`;
+    ? `${String(days)} j`
+    : `${String(days)} j ${String(remainingHours)} h`;
 }
 
-/** Plain-text alert, identical for email and Telegram (no markup to escape). */
+/**
+ * Plain-text alert in French, identical for email and Telegram (no markup to
+ * escape).
+ */
 export function buildIncidentAlert(context: IncidentAlertContext): AlertMessage {
   const lines: string[] = [];
   let subject: string;
 
   if (context.event === 'OPENED') {
-    subject = `[Vigie] DOWN: ${context.monitorName}`;
-    lines.push(`🔴 ${context.monitorName} is down.`, '');
-    lines.push(`URL: ${context.monitorUrl}`);
-    lines.push(`Since: ${formatUtc(context.startedAt)}`);
+    subject = `[Vigie] EN PANNE : ${context.monitorName}`;
+    lines.push(`🔴 ${context.monitorName} est en panne.`, '');
+    lines.push(`URL : ${context.monitorUrl}`);
+    lines.push(`Depuis : ${formatUtc(context.startedAt)}`);
     if (context.errorKind) {
       const detail = context.errorMessage ? ` (${context.errorMessage})` : '';
-      lines.push(`Cause: ${ERROR_KIND_LABELS[context.errorKind]}${detail}`);
+      lines.push(`Cause : ${ERROR_KIND_LABELS[context.errorKind]}${detail}`);
     }
   } else {
-    subject = `[Vigie] RECOVERED: ${context.monitorName}`;
+    subject = `[Vigie] RÉTABLI : ${context.monitorName}`;
     const resolvedAt = context.resolvedAt ?? context.startedAt;
-    lines.push(`🟢 ${context.monitorName} is back up.`, '');
-    lines.push(`URL: ${context.monitorUrl}`);
-    lines.push(`Down from ${formatUtc(context.startedAt)} to ${formatUtc(resolvedAt)}`);
-    lines.push(`Duration: ${formatDuration(resolvedAt.getTime() - context.startedAt.getTime())}`);
+    lines.push(`🟢 ${context.monitorName} fonctionne de nouveau.`, '');
+    lines.push(`URL : ${context.monitorUrl}`);
+    lines.push(`En panne du ${formatUtc(context.startedAt)} au ${formatUtc(resolvedAt)}`);
+    lines.push(`Durée : ${formatDuration(resolvedAt.getTime() - context.startedAt.getTime())}`);
   }
 
   if (context.statusPageUrl) {
-    lines.push('', `Status page: ${context.statusPageUrl}`);
+    lines.push('', `Page de statut : ${context.statusPageUrl}`);
   }
   return { subject, text: lines.join('\n') };
 }

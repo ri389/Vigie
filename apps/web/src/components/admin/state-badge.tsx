@@ -7,7 +7,11 @@ export function StateBadge({ status }: { status: MonitorStatus }) {
   return (
     <span className="inline-flex items-center gap-2 text-sm whitespace-nowrap">
       <span aria-hidden="true" className={`size-2 rounded-full ${SERVICE_SIGNAL[state]}`} />
-      {state === 'pending' ? 'Pending' : state === 'paused' ? 'Paused' : serviceStateLabel(state)}
+      {state === 'pending'
+        ? 'En attente'
+        : state === 'paused'
+          ? 'En pause'
+          : serviceStateLabel(state)}
     </span>
   );
 }

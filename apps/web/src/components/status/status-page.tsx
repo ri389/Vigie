@@ -23,7 +23,8 @@ export function StatusPage({ view, lookbackDays }: { view: StatusPageView; lookb
 
       <footer className="text-muted border-rule mt-20 border-t py-8 text-sm">
         <p>
-          Times are in UTC. Monitored by <span className="text-ink font-semibold">Vigie</span>.
+          Heures en UTC. Surveillance assurée par{' '}
+          <span className="text-ink font-semibold">Vigie</span>.
         </p>
       </footer>
     </div>

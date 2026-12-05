@@ -61,13 +61,13 @@ export function toServiceState(status: MonitorStatus): ServiceState {
 export function serviceStateLabel(state: ServiceState): string {
   switch (state) {
     case 'operational':
-      return 'Operational';
+      return 'Opérationnel';
     case 'down':
-      return 'Down';
+      return 'En panne';
     case 'pending':
-      return 'Waiting for first checks';
+      return 'En attente des premières vérifications';
     case 'paused':
-      return 'Monitoring paused';
+      return 'Surveillance en pause';
   }
 }
 
@@ -85,29 +85,29 @@ export function summarizeOverall(
 ): StatusPageView['overall'] {
   const active = services.filter((s) => s.state !== 'paused');
   if (active.length === 0) {
-    return { state: 'empty', headline: 'No services are being monitored.' };
+    return { state: 'empty', headline: 'Aucun service n’est surveillé.' };
   }
   const down = active.filter((s) => s.state === 'down');
   if (down.length === 0) {
     return active.every((s) => s.state === 'pending')
-      ? { state: 'pending', headline: 'Monitoring is starting.' }
-      : { state: 'operational', headline: 'All services are running.' };
+      ? { state: 'pending', headline: 'La surveillance démarre.' }
+      : { state: 'operational', headline: 'Tous les services fonctionnent.' };
   }
   if (down.length === active.length) {
     return {
       state: 'major-outage',
       headline:
         active.length === 1
-          ? `${down[0]?.name ?? 'The service'} is down.`
-          : 'All services are down.',
+          ? `${down[0]?.name ?? 'Le service'} est en panne.`
+          : 'Tous les services sont en panne.',
     };
   }
   return {
     state: 'partial-outage',
     headline:
       down.length === 1
-        ? `${down[0]?.name ?? 'One service'} is down.`
-        : `${String(down.length)} services are down.`,
+        ? `${down[0]?.name ?? 'Un service'} est en panne.`
+        : `${String(down.length)} services sont en panne.`,
   };
 }
 

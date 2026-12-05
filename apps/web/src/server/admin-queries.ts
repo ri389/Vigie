@@ -24,9 +24,9 @@ export async function listMonitors(now = new Date()) {
 }
 
 export const CHART_RANGES = {
-  '24h': { label: 'Last 24 hours', ms: 86_400_000, bucketMinutes: 15, xTicks: 6 },
-  '7d': { label: 'Last 7 days', ms: 7 * 86_400_000, bucketMinutes: 120, xTicks: 7 },
-  '30d': { label: 'Last 30 days', ms: 30 * 86_400_000, bucketMinutes: 720, xTicks: 6 },
+  '24h': { label: '24 dernières heures', ms: 86_400_000, bucketMinutes: 15, xTicks: 6 },
+  '7d': { label: '7 derniers jours', ms: 7 * 86_400_000, bucketMinutes: 120, xTicks: 7 },
+  '30d': { label: '30 derniers jours', ms: 30 * 86_400_000, bucketMinutes: 720, xTicks: 6 },
 } as const;
 
 export type ChartRange = keyof typeof CHART_RANGES;

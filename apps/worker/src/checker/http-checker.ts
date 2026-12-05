@@ -82,9 +82,7 @@ export async function runHttpCheck(
       responseTimeMs: null,
       errorKind: kind,
       errorMessage:
-        kind === 'TIMEOUT'
-          ? `No response within ${String(config.timeoutMs)} ms`
-          : truncate(message),
+        kind === 'TIMEOUT' ? `Aucune réponse en ${String(config.timeoutMs)} ms` : truncate(message),
     };
   }
 
@@ -99,7 +97,7 @@ export async function runHttpCheck(
       statusCode,
       responseTimeMs,
       errorKind: 'UNEXPECTED_STATUS',
-      errorMessage: `Expected HTTP ${String(config.expectedStatus)}, got ${String(statusCode)}`,
+      errorMessage: `HTTP ${String(config.expectedStatus)} attendu, ${String(statusCode)} reçu`,
     };
   }
 
@@ -119,7 +117,7 @@ export async function runHttpCheck(
         errorKind: kind,
         errorMessage:
           kind === 'TIMEOUT'
-            ? `Response body not received within ${String(config.timeoutMs)} ms`
+            ? `Contenu de la réponse non reçu en ${String(config.timeoutMs)} ms`
             : truncate(message),
       };
     }
@@ -130,7 +128,7 @@ export async function runHttpCheck(
         statusCode,
         responseTimeMs,
         errorKind: 'KEYWORD_MISSING',
-        errorMessage: truncate(`Keyword "${config.keyword}" not found in the response`),
+        errorMessage: truncate(`Mot-clé « ${config.keyword} » absent de la réponse`),
       };
     }
   } else {

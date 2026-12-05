@@ -44,7 +44,7 @@ interface DemoMonitor {
 
 const DEMO_MONITORS: DemoMonitor[] = [
   {
-    name: 'Example website',
+    name: 'Site d’exemple',
     url: 'https://example.com',
     intervalSeconds: 60,
     timeoutMs: 10_000,
@@ -52,7 +52,7 @@ const DEMO_MONITORS: DemoMonitor[] = [
     flakiness: 0.02,
   },
   {
-    name: 'GitHub status API',
+    name: 'API de statut GitHub',
     url: 'https://www.githubstatus.com/api/v2/status.json',
     intervalSeconds: 120,
     timeoutMs: 10_000,
@@ -60,7 +60,7 @@ const DEMO_MONITORS: DemoMonitor[] = [
     flakiness: 0.05,
   },
   {
-    name: 'Wikipedia',
+    name: 'Wikipédia',
     url: 'https://www.wikipedia.org',
     method: 'HEAD',
     intervalSeconds: 300,
@@ -70,7 +70,7 @@ const DEMO_MONITORS: DemoMonitor[] = [
   {
     // Answers 503 one time in ten (weighted random status): with the 3-failure rule,
     // an incident opens every few days, which demonstrates incidents and alerts.
-    name: 'Unreliable endpoint',
+    name: 'Point d’accès instable',
     url: 'https://httpbin.org/status/200:9,503:1',
     intervalSeconds: 300,
     timeoutMs: 15_000,
@@ -106,12 +106,12 @@ async function seedAlertChannels(db: Db): Promise<void> {
   const channels = [
     env.ALERT_EMAIL_TO && {
       type: 'EMAIL' as const,
-      name: 'Default email',
+      name: 'Email par défaut',
       target: env.ALERT_EMAIL_TO,
     },
     env.ALERT_TELEGRAM_CHAT_ID && {
       type: 'TELEGRAM' as const,
-      name: 'Default Telegram',
+      name: 'Telegram par défaut',
       target: env.ALERT_TELEGRAM_CHAT_ID,
     },
   ].filter((channel) => !!channel);
@@ -166,7 +166,7 @@ async function seedHistory(db: Db, monitorId: string, demo: DemoMonitor, index: 
           ),
           resolutionReason: 'RECOVERED',
           errorKind: random() < 0.5 ? 'TIMEOUT' : 'UNEXPECTED_STATUS',
-          errorMessage: 'Synthetic demo incident',
+          errorMessage: 'Incident de démonstration',
         },
       });
     }
@@ -182,8 +182,8 @@ async function seedDemo(db: Db): Promise<void> {
   const page = await db.statusPage.create({
     data: {
       slug: 'demo',
-      title: 'Vigie demo',
-      description: 'Live status of a few public services, monitored by Vigie.',
+      title: 'Démo Vigie',
+      description: 'État en direct de quelques services publics, surveillés par Vigie.',
     },
   });
 

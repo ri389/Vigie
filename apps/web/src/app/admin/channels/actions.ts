@@ -5,6 +5,7 @@ import { Prisma } from '@vigie/db';
 import { revalidatePath } from 'next/cache';
 import { getDb } from '@/server/db';
 import { formText } from '@/lib/form-data';
+import { channelFieldMessage, frenchErrors } from '@/lib/validation-messages';
 import { requireAdmin } from '@/server/session';
 
 export interface ChannelFormState {
@@ -23,15 +24,17 @@ export async function addChannel(
     name: formText(formData, 'name'),
     target: formText(formData, 'target').trim(),
   };
-  const parsed = notificationChannelSchema.safeParse(values);
+  const parsed = notificationChannelSchema.safeParse(values, frenchErrors);
   if (!parsed.success) {
-    return { values, error: parsed.error.issues[0]?.message ?? 'Invalid channel', saved: false };
+    const issue = parsed.error.issues[0];
+    const error = issue ? channelFieldMessage(String(issue.path[0]), issue) : 'Canal invalide.';
+    return { values, error, saved: false };
   }
   try {
     await getDb().notificationChannel.create({ data: parsed.data });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-      return { values, error: 'This destination already exists.', saved: false };
+      return { values, error: 'Cette destination existe déjà.', saved: false };
     }
     throw error;
   }

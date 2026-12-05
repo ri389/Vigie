@@ -4,7 +4,7 @@ import { listStatusPages } from '@/server/admin-queries';
 import { saveMonitor } from '../../actions';
 import { MonitorForm } from '../../monitor-form';
 
-export const metadata = { title: 'Edit monitor' };
+export const metadata = { title: 'Modifier le moniteur' };
 
 export default async function EditMonitorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -20,12 +20,12 @@ export default async function EditMonitorPage({ params }: { params: Promise<{ id
   return (
     <>
       <h1 className="font-expanded text-3xl font-semibold tracking-[-0.03em]">
-        Edit {monitor.name}
+        Modifier {monitor.name}
       </h1>
       <MonitorForm
         action={saveMonitor.bind(null, monitor.id)}
         statusPages={statusPages}
-        submitLabel="Save changes"
+        submitLabel="Enregistrer les modifications"
         cancelHref={`/admin/monitors/${monitor.id}`}
         initial={{
           errors: {},

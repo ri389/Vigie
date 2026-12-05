@@ -34,20 +34,23 @@ export function sumCounts(counts: Iterable<CheckCounts>): CheckCounts {
   return { totalChecks, upChecks };
 }
 
+const NBSP = '\u00a0';
+
 /**
- * Formats a ratio as a percentage, rounding DOWN so availability is never overstated:
- * 99.996% displays as "99.99%", not "100.00%". Exactly 100% displays as "100%".
+ * Formats a ratio as a percentage in French notation, rounding DOWN so
+ * availability is never overstated: 99.996% displays as "99,99 %", not
+ * "100,00 %". Exactly 100% displays as "100 %". The space is non-breaking.
  */
 export function formatUptime(ratio: number | null, fractionDigits = 2): string {
   if (ratio === null) {
     return '—';
   }
   if (ratio >= 1) {
-    return '100%';
+    return `100${NBSP}%`;
   }
   const factor = 10 ** fractionDigits;
   // Multiply in two steps and nudge by a tiny epsilon so binary rounding errors
   // (e.g. 0.9999 * 10000 = 9998.999...) do not drop a correct digit.
   const floored = Math.floor(ratio * 100 * factor + 1e-9) / factor;
-  return `${floored.toFixed(fractionDigits)}%`;
+  return `${floored.toFixed(fractionDigits).replace('.', ',')}${NBSP}%`;
 }

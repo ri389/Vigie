@@ -71,18 +71,18 @@ describe('uptimeRatio', () => {
 
 describe('formatUptime', () => {
   it('never rounds up to 100%', () => {
-    expect(formatUptime(0.99996)).toBe('99.99%');
-    expect(formatUptime(0.999999)).toBe('99.99%');
+    expect(formatUptime(0.99996)).toBe('99,99\u00a0%');
+    expect(formatUptime(0.999999)).toBe('99,99\u00a0%');
   });
 
   it('keeps exact values despite floating point noise', () => {
-    expect(formatUptime(0.9999)).toBe('99.99%');
-    expect(formatUptime(0.5)).toBe('50.00%');
-    expect(formatUptime(0.123, 1)).toBe('12.3%');
+    expect(formatUptime(0.9999)).toBe('99,99\u00a0%');
+    expect(formatUptime(0.5)).toBe('50,00\u00a0%');
+    expect(formatUptime(0.123, 1)).toBe('12,3\u00a0%');
   });
 
   it('formats full availability and missing data', () => {
-    expect(formatUptime(1)).toBe('100%');
+    expect(formatUptime(1)).toBe('100\u00a0%');
     expect(formatUptime(null)).toBe('—');
   });
 });

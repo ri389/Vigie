@@ -56,7 +56,7 @@ export function classifyFetchError(error: unknown): ClassifiedError {
     if (message) deepestMessage = message;
 
     if (entry.name === 'TimeoutError' || entry.name === 'AbortError') {
-      return { kind: 'TIMEOUT', message: message ?? 'Request timed out' };
+      return { kind: 'TIMEOUT', message: message ?? 'Délai de réponse dépassé' };
     }
     if (code === null) continue;
     if (TIMEOUT_CODES.has(code)) return { kind: 'TIMEOUT', message: message ?? code };
@@ -65,5 +65,5 @@ export function classifyFetchError(error: unknown): ClassifiedError {
     if (TLS_CODE_PATTERN.test(code)) return { kind: 'TLS', message: message ?? code };
   }
 
-  return { kind: 'UNKNOWN', message: deepestMessage ?? 'Unknown error' };
+  return { kind: 'UNKNOWN', message: deepestMessage ?? 'Erreur inconnue' };
 }

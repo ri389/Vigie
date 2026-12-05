@@ -51,7 +51,7 @@ export function MonitorForm({ action, initial, statusPages, submitLabel, cancelH
           {errors.form}
         </p>
       )}
-      <Field label="Name" error={errors.name}>
+      <Field label="Nom" error={errors.name}>
         <input
           name="name"
           required
@@ -74,7 +74,7 @@ export function MonitorForm({ action, initial, statusPages, submitLabel, cancelH
             className="field mt-1.5"
           />
         </Field>
-        <Field label="Method" error={errors.method}>
+        <Field label="Méthode" error={errors.method}>
           <select name="method" defaultValue={values.method} className="field mt-1.5">
             <option>GET</option>
             <option>HEAD</option>
@@ -84,14 +84,14 @@ export function MonitorForm({ action, initial, statusPages, submitLabel, cancelH
       </div>
 
       <div className="grid gap-6 sm:grid-cols-3">
-        <Field label="Check every" hint="30 s to 10 min" error={errors.intervalSeconds}>
+        <Field label="Vérifier toutes les" hint="De 30 s à 10 min" error={errors.intervalSeconds}>
           <select
             name="intervalSeconds"
             defaultValue={values.intervalSeconds}
             aria-invalid={invalid('intervalSeconds')}
             className="field mt-1.5"
           >
-            <option value="30">30 seconds</option>
+            <option value="30">30 secondes</option>
             <option value="60">1 minute</option>
             <option value="120">2 minutes</option>
             <option value="300">5 minutes</option>
@@ -99,8 +99,8 @@ export function MonitorForm({ action, initial, statusPages, submitLabel, cancelH
           </select>
         </Field>
         <Field
-          label="Timeout (seconds)"
-          hint="Shorter than the interval"
+          label="Délai maximal (secondes)"
+          hint="Inférieur à l’intervalle"
           error={errors.timeoutSeconds}
         >
           <input
@@ -115,7 +115,7 @@ export function MonitorForm({ action, initial, statusPages, submitLabel, cancelH
             className="field mt-1.5"
           />
         </Field>
-        <Field label="Expected status" error={errors.expectedStatus}>
+        <Field label="Statut HTTP attendu" error={errors.expectedStatus}>
           <input
             name="expectedStatus"
             type="number"
@@ -131,8 +131,8 @@ export function MonitorForm({ action, initial, statusPages, submitLabel, cancelH
 
       <div className="grid gap-6 sm:grid-cols-[1fr_12rem]">
         <Field
-          label="Expected keyword (optional)"
-          hint="The check fails if the response does not contain it."
+          label="Mot-clé attendu (facultatif)"
+          hint="La vérification échoue si la réponse ne le contient pas."
           error={errors.keyword}
         >
           <input
@@ -143,7 +143,7 @@ export function MonitorForm({ action, initial, statusPages, submitLabel, cancelH
             className="field mt-1.5"
           />
         </Field>
-        <Field label="Alert after" hint="Consecutive failed checks" error={errors.failureThreshold}>
+        <Field label="Alerter après" hint="Échecs consécutifs" error={errors.failureThreshold}>
           <input
             name="failureThreshold"
             type="number"
@@ -159,7 +159,7 @@ export function MonitorForm({ action, initial, statusPages, submitLabel, cancelH
 
       {statusPages.length > 0 && (
         <fieldset>
-          <legend className="text-sm font-medium">Show on status pages</legend>
+          <legend className="text-sm font-medium">Afficher sur les pages de statut</legend>
           <div className="mt-2 space-y-2">
             {statusPages.map((page) => (
               <label key={page.id} className="flex items-center gap-3">
@@ -181,10 +181,10 @@ export function MonitorForm({ action, initial, statusPages, submitLabel, cancelH
 
       <div className="flex gap-3 pt-2">
         <button type="submit" disabled={pending} className="btn-primary">
-          {pending ? 'Saving…' : submitLabel}
+          {pending ? 'Enregistrement…' : submitLabel}
         </button>
         <Link href={cancelHref} className="btn-secondary">
-          Cancel
+          Annuler
         </Link>
       </div>
     </form>

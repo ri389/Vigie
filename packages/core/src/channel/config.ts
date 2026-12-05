@@ -5,7 +5,7 @@ export const notificationChannelSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('EMAIL'),
     name: z.string().trim().min(1).max(100),
-    target: z.email({ error: 'Enter a valid email address' }),
+    target: z.email({ error: 'Saisissez une adresse email valide.' }),
   }),
   z.object({
     type: z.literal('TELEGRAM'),
@@ -13,7 +13,9 @@ export const notificationChannelSchema = z.discriminatedUnion('type', [
     target: z
       .string()
       .trim()
-      .regex(/^-?\d{1,20}$/, { error: 'A Telegram chat id is a number, possibly negative' }),
+      .regex(/^-?\d{1,20}$/, {
+        error: 'Un identifiant de chat Telegram est un nombre, éventuellement négatif.',
+      }),
   }),
 ]);
 

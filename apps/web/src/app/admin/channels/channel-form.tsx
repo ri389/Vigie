@@ -28,19 +28,19 @@ export function ChannelForm() {
         </select>
       </label>
       <label className="block">
-        <span className="text-sm font-medium">Name</span>
+        <span className="text-sm font-medium">Nom</span>
         <input
           name="name"
           required
           maxLength={100}
-          placeholder="On-call phone"
+          placeholder="Téléphone d’astreinte"
           defaultValue={state.values.name}
 
           className="field mt-1.5"
         />
       </label>
       <label className="block">
-        <span className="text-sm font-medium">Email address or Telegram chat id</span>
+        <span className="text-sm font-medium">Adresse email ou identifiant de chat Telegram</span>
         <input
           name="target"
           required
@@ -51,7 +51,7 @@ export function ChannelForm() {
         />
       </label>
       <button type="submit" disabled={pending} className="btn-primary">
-        {pending ? 'Adding…' : 'Add channel'}
+        {pending ? 'Ajout…' : 'Ajouter le canal'}
       </button>
       {state.error && (
         <p role="alert" className="text-down text-sm font-medium sm:col-span-4">
@@ -60,7 +60,7 @@ export function ChannelForm() {
       )}
       {state.saved && (
         <p role="status" className="text-up text-sm font-medium sm:col-span-4">
-          Channel added.
+          Canal ajouté.
         </p>
       )}
     </form>

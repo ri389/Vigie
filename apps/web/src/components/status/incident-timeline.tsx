@@ -13,14 +13,14 @@ function IncidentEntry({ incident }: { incident: IncidentView }) {
         {incident.serviceName}{' '}
         <span className="font-normal">
           {ongoing
-            ? `has been down for ${formatDuration(incident.durationMs)}`
-            : `was down for ${formatDuration(incident.durationMs)}`}
+            ? `est en panne depuis ${formatDuration(incident.durationMs)}`
+            : `a été en panne pendant ${formatDuration(incident.durationMs)}`}
         </span>
       </p>
       <p className="text-muted tabular mt-0.5 text-sm">
         {ongoing
-          ? `Since ${formatTime(incident.startedAt)}`
-          : `${formatTime(incident.startedAt)} to ${formatTime(incident.resolvedAt ?? incident.startedAt)}`}
+          ? `Depuis ${formatTime(incident.startedAt)}`
+          : `De ${formatTime(incident.startedAt)} à ${formatTime(incident.resolvedAt ?? incident.startedAt)}`}
         {incident.cause && <>. {incident.cause}</>}
       </p>
     </li>
@@ -43,12 +43,14 @@ export function IncidentTimeline({
         Incidents
       </h2>
       {incidents.length === 0 ? (
-        <p className="text-muted mt-4">No incidents in the past {lookbackDays} days.</p>
+        <p className="text-muted mt-4">Aucun incident ces {lookbackDays} derniers jours.</p>
       ) : (
         <div className="mt-6 space-y-8">
           {groupIncidentsByDay(incidents).map(([day, list]) => (
             <div key={day}>
-              <h3 className="text-muted mb-3 text-sm">{formatDayKey(day)}</h3>
+              <h3 className="text-muted mb-3 text-sm first-letter:uppercase">
+                {formatDayKey(day)}
+              </h3>
               <ol className="border-rule ml-1 border-l">
                 {list.map((incident) => (
                   <IncidentEntry key={incident.id} incident={incident} />

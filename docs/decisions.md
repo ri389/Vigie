@@ -467,8 +467,8 @@ la base est sollicitée.
 est pensée comme un journal de veille :
 
 - **la phrase d'état est l'élément fort** : en Archivo étendu, très grande, elle
-  nomme le service en panne quand il n'y en a qu'un (« Example website is
-  down. »), car c'est ce que le visiteur vient chercher ;
+  nomme le service en panne quand il n'y en a qu'un (« Site d’exemple est
+  en panne. »), car c'est ce que le visiteur vient chercher ;
 - **la couleur ne porte que l'état** : fond brume, texte encre de rade, et
   trois signaux (vert, ambre, rouge). Le fanal à côté du titre ne pulse qu'en
   cas de panne ;
@@ -525,3 +525,26 @@ donc calculé côté serveur (`lib/chart.ts`, testé) et rendu en SVG. Un trou d
 les données coupe la courbe, et les points isolés sont dessinés comme des
 points. Pour la même raison, shadcn/ui n'est pas utilisé : quelques classes
 Tailwind (`.field`, `.btn-*`) suffisent pour une dizaine d'écrans.
+
+## ADR-022 : Interface en français
+
+**Contexte.** Le public visé est francophone. Le code, les commentaires et les
+commits restent en anglais, comme dans la plupart des projets.
+
+**Décision.** Tout ce que lit un utilisateur est en français : page de statut,
+administration, messages d'erreur, alertes email et Telegram, données de démo.
+Il n'y a pas de bibliothèque d'internationalisation : une seule langue ne la
+justifie pas.
+
+- **Formats** : `Intl` avec la locale `fr-FR` pour les dates et les nombres
+  (« samedi 5 décembre 2026 », « 1 234 ms »), et `99,95 %` avec une espace
+  insécable pour les pourcentages. Les heures restent en UTC (ADR-020).
+- **Validation** : les schémas Zod du domaine portent leurs propres messages
+  en français. Les messages génériques (« Trop petit : nombre doit être >=1 »)
+  sont remplacés, champ par champ, par des phrases qui disent quoi saisir
+  (`lib/validation-messages.ts`, testé). La locale française de Zod sert de
+  filet pour les autres cas.
+
+**Conséquences.** Ajouter une langue demanderait d'extraire les textes dans des
+catalogues (next-intl par exemple). Les textes sont aujourd'hui regroupés par
+composant, ce qui garde cette migration simple.

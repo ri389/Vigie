@@ -12,7 +12,7 @@ export function LoginForm({ next }: { next: string }) {
     <form action={action} className="mt-10 space-y-5">
       <input type="hidden" name="next" value={next} />
       <label className="block">
-        <span className="text-sm font-medium">Email</span>
+        <span className="text-sm font-medium">Adresse email</span>
         <input
           name="email"
           type="email"
@@ -23,7 +23,7 @@ export function LoginForm({ next }: { next: string }) {
         />
       </label>
       <label className="block">
-        <span className="text-sm font-medium">Password</span>
+        <span className="text-sm font-medium">Mot de passe</span>
         <input
           name="password"
           type="password"
@@ -38,7 +38,7 @@ export function LoginForm({ next }: { next: string }) {
         </p>
       )}
       <button type="submit" disabled={pending} className="btn-primary w-full">
-        {pending ? 'Signing in…' : 'Sign in'}
+        {pending ? 'Connexion…' : 'Se connecter'}
       </button>
     </form>
   );

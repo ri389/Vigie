@@ -26,7 +26,7 @@ export function StatusHeadline({
         </h1>
       </div>
       <p className="text-muted mt-6 pl-8 text-base sm:pl-11">
-        Checked at {formatTime(generatedAt)}. This page refreshes every minute.
+        Vérifié à {formatTime(generatedAt)}. Cette page se met à jour chaque minute.
       </p>
     </section>
   );

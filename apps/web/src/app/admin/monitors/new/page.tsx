@@ -3,17 +3,19 @@ import { listStatusPages } from '@/server/admin-queries';
 import { saveMonitor } from '../actions';
 import { MonitorForm } from '../monitor-form';
 
-export const metadata = { title: 'Add monitor' };
+export const metadata = { title: 'Ajouter un moniteur' };
 
 export default async function NewMonitorPage() {
   const statusPages = await listStatusPages();
   return (
     <>
-      <h1 className="font-expanded text-3xl font-semibold tracking-[-0.03em]">Add monitor</h1>
+      <h1 className="font-expanded text-3xl font-semibold tracking-[-0.03em]">
+        Ajouter un moniteur
+      </h1>
       <MonitorForm
         action={saveMonitor.bind(null, null)}
         statusPages={statusPages}
-        submitLabel="Add monitor"
+        submitLabel="Ajouter le moniteur"
         cancelHref="/admin"
         initial={{
           errors: {},

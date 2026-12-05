@@ -82,7 +82,7 @@ describe('runHttpCheck', () => {
       status: 'DOWN',
       statusCode: 500,
       errorKind: 'UNEXPECTED_STATUS',
-      errorMessage: 'Expected HTTP 200, got 500',
+      errorMessage: 'HTTP 200 attendu, 500 reçu',
     });
     expect(result.responseTimeMs).not.toBeNull();
   });
@@ -103,7 +103,7 @@ describe('runHttpCheck', () => {
       statusCode: null,
       responseTimeMs: null,
       errorKind: 'TIMEOUT',
-      errorMessage: 'No response within 200 ms',
+      errorMessage: 'Aucune réponse en 200 ms',
     });
   });
 
@@ -130,7 +130,7 @@ describe('runHttpCheck', () => {
       status: 'DOWN',
       statusCode: 200,
       errorKind: 'KEYWORD_MISSING',
-      errorMessage: 'Keyword "maintenance" not found in the response',
+      errorMessage: 'Mot-clé « maintenance » absent de la réponse',
     });
   });
 

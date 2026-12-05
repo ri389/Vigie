@@ -20,7 +20,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const view = await loadStatusPage((await params).slug);
-  if (!view) return { title: 'Status page not found' };
+  if (!view) return { title: 'Page de statut introuvable' };
   return {
     title: view.title,
     description: `${view.overall.headline} ${view.description ?? ''}`.trim(),

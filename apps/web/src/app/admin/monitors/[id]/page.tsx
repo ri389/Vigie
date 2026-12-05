@@ -21,11 +21,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     where: { id: (await params).id },
     select: { name: true },
   });
-  return { title: monitor?.name ?? 'Monitor' };
+  return { title: monitor?.name ?? 'Moniteur' };
 }
 
 function intervalLabel(seconds: number): string {
-  return seconds < 60 ? `${String(seconds)} seconds` : `${String(seconds / 60)} min`;
+  return seconds < 60 ? `${String(seconds)} s` : `${String(seconds / 60)} min`;
 }
 
 export default async function MonitorDetailPage({ params, searchParams }: Props) {
@@ -39,7 +39,7 @@ export default async function MonitorDetailPage({ params, searchParams }: Props)
   return (
     <>
       <Link href="/admin" className="text-muted text-sm hover:underline">
-        All monitors
+        Tous les moniteurs
       </Link>
       <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -51,22 +51,24 @@ export default async function MonitorDetailPage({ params, searchParams }: Props)
           </p>
           <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
             <StateBadge status={monitor.status} />
-            <span className="text-muted">Every {intervalLabel(monitor.intervalSeconds)}</span>
-            <span className="text-muted">Expects HTTP {monitor.expectedStatus}</span>
-            {monitor.keyword && <span className="text-muted">Keyword “{monitor.keyword}”</span>}
             <span className="text-muted">
-              Alerts after {monitor.failureThreshold} failed check
+              Intervalle : {intervalLabel(monitor.intervalSeconds)}
+            </span>
+            <span className="text-muted">HTTP {monitor.expectedStatus} attendu</span>
+            {monitor.keyword && <span className="text-muted">Mot-clé « {monitor.keyword} »</span>}
+            <span className="text-muted">
+              Alerte après {monitor.failureThreshold} échec
               {monitor.failureThreshold > 1 ? 's' : ''}
             </span>
           </div>
         </div>
         <div className="flex gap-3">
           <Link href={`/admin/monitors/${monitor.id}/edit`} className="btn-secondary">
-            Edit
+            Modifier
           </Link>
           <form action={setMonitorPaused.bind(null, monitor.id, !paused)}>
             <button type="submit" className="btn-secondary">
-              {paused ? 'Resume monitoring' : 'Pause monitoring'}
+              {paused ? 'Reprendre la surveillance' : 'Mettre en pause'}
             </button>
           </form>
         </div>
@@ -74,7 +76,7 @@ export default async function MonitorDetailPage({ params, searchParams }: Props)
 
       <section aria-labelledby="stats-heading" className="mt-10">
         <h2 id="stats-heading" className="sr-only">
-          Statistics
+          Statistiques
         </h2>
         <dl className="border-rule grid grid-cols-2 border-t sm:grid-cols-3">
           {(['24h', '7d', '30d'] as const).map((window) => {
@@ -86,8 +88,8 @@ export default async function MonitorDetailPage({ params, searchParams }: Props)
                   {formatUptime(s ? uptimeRatio(s) : null)}
                 </dd>
                 <dd className="text-muted tabular text-sm">
-                  {formatMs(s?.avgResponseMs ?? null)} average, {formatMs(s?.p95ResponseMs ?? null)}{' '}
-                  p95
+                  {formatMs(s?.avgResponseMs ?? null)} en moyenne, p95{' '}
+                  {formatMs(s?.p95ResponseMs ?? null)}
                 </dd>
               </div>
             );
@@ -98,9 +100,9 @@ export default async function MonitorDetailPage({ params, searchParams }: Props)
       <section aria-labelledby="chart-heading" className="mt-12">
         <div className="flex flex-wrap items-baseline justify-between gap-4">
           <h2 id="chart-heading" className="text-lg font-semibold">
-            Response time
+            Temps de réponse
           </h2>
-          <nav aria-label="Period" className="flex gap-4 text-sm">
+          <nav aria-label="Période" className="flex gap-4 text-sm">
             {(Object.keys(CHART_RANGES) as (keyof typeof CHART_RANGES)[]).map((key) => (
               <Link
                 key={key}
@@ -128,7 +130,7 @@ export default async function MonitorDetailPage({ params, searchParams }: Props)
             from={detail.from}
             to={detail.to}
             xTicks={CHART_RANGES[range].xTicks}
-            label={`Response time of ${monitor.name}, ${CHART_RANGES[range].label.toLowerCase()}`}
+            label={`Temps de réponse de ${monitor.name}, ${CHART_RANGES[range].label}`}
           />
         </div>
       </section>
@@ -139,7 +141,7 @@ export default async function MonitorDetailPage({ params, searchParams }: Props)
             Incidents
           </h2>
           {incidents.length === 0 ? (
-            <p className="text-muted mt-3 text-sm">No incidents recorded.</p>
+            <p className="text-muted mt-3 text-sm">Aucun incident enregistré.</p>
           ) : (
             <ul className="mt-3 text-sm">
               {incidents.map((incident) => (
@@ -148,14 +150,14 @@ export default async function MonitorDetailPage({ params, searchParams }: Props)
                     {formatDateTime(incident.startedAt)}{' '}
                     <span className="text-muted font-normal">
                       {incident.resolvedAt
-                        ? `${incident.resolutionReason === 'MONITOR_PAUSED' ? 'closed by pause' : 'resolved'} after ${formatDuration(incident.resolvedAt.getTime() - incident.startedAt.getTime())}`
-                        : 'ongoing'}
+                        ? `${incident.resolutionReason === 'MONITOR_PAUSED' ? 'clos par la mise en pause' : 'résolu'} après ${formatDuration(incident.resolvedAt.getTime() - incident.startedAt.getTime())}`
+                        : 'en cours'}
                     </span>
                   </p>
                   {incident.errorKind && (
                     <p className="text-muted">
                       {ERROR_KIND_LABELS[incident.errorKind]}
-                      {incident.errorMessage && `: ${incident.errorMessage}`}
+                      {incident.errorMessage && ` : ${incident.errorMessage}`}
                     </p>
                   )}
                 </li>
@@ -166,13 +168,13 @@ export default async function MonitorDetailPage({ params, searchParams }: Props)
 
         <section aria-labelledby="checks-heading">
           <h2 id="checks-heading" className="text-lg font-semibold">
-            Latest checks
+            Dernières vérifications
           </h2>
           {recentChecks.length === 0 ? (
             <p className="text-muted mt-3 text-sm">
               {paused
-                ? 'Monitoring is paused.'
-                : 'The first check will run within the configured interval.'}
+                ? 'La surveillance est en pause.'
+                : 'La première vérification aura lieu dans l’intervalle configuré.'}
             </p>
           ) : (
             <table className="tabular mt-3 w-full text-left text-sm">
@@ -185,7 +187,7 @@ export default async function MonitorDetailPage({ params, searchParams }: Props)
                     <td
                       className={`py-2 pr-3 font-medium ${check.status === 'UP' ? 'text-up' : 'text-down'}`}
                     >
-                      {check.status === 'UP' ? 'Up' : 'Down'}
+                      {check.status === 'UP' ? 'OK' : 'Échec'}
                     </td>
                     <td className="py-2 pr-3">{check.statusCode ?? '—'}</td>
                     <td className="py-2">
@@ -203,20 +205,23 @@ export default async function MonitorDetailPage({ params, searchParams }: Props)
 
       <section aria-labelledby="danger-heading" className="border-rule mt-16 border-t pt-8">
         <h2 id="danger-heading" className="text-lg font-semibold">
-          Delete monitor
+          Supprimer le moniteur
         </h2>
         <p className="text-muted mt-1 text-sm">
-          Deleting removes its check history, statistics and incidents. This cannot be undone.
+          La suppression efface son historique, ses statistiques et ses incidents. Cette action est
+          irréversible.
         </p>
         <details className="mt-4">
-          <summary className="btn-secondary cursor-pointer list-none">Delete this monitor</summary>
+          <summary className="btn-secondary cursor-pointer list-none">
+            Supprimer ce moniteur
+          </summary>
           <form
             action={removeMonitor.bind(null, monitor.id)}
             className="mt-4 flex flex-wrap items-center gap-4"
           >
-            <p className="text-sm font-medium">Delete {monitor.name} and all its history?</p>
+            <p className="text-sm font-medium">Supprimer {monitor.name} et tout son historique ?</p>
             <button type="submit" className="btn-danger">
-              Delete permanently
+              Supprimer définitivement
             </button>
           </form>
         </details>

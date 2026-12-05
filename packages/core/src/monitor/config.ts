@@ -20,7 +20,7 @@ export const monitorConfigSchema = z
   .object({
     name: z.string().trim().min(1).max(MONITOR_LIMITS.nameMaxLength),
     url: z
-      .url({ protocol: /^https?$/, error: 'Must be an http(s) URL' })
+      .url({ protocol: /^https?$/, error: 'Saisissez une URL en http ou https.' })
       .max(MONITOR_LIMITS.urlMaxLength),
     method: z.enum(HTTP_METHODS).default('GET'),
     intervalSeconds: z
@@ -46,11 +46,11 @@ export const monitorConfigSchema = z
   })
   .refine((config) => config.timeoutMs < config.intervalSeconds * 1000, {
     path: ['timeoutMs'],
-    error: 'Timeout must be shorter than the check interval',
+    error: 'Le délai doit être inférieur à l’intervalle entre deux vérifications.',
   })
   .refine((config) => config.keyword === null || config.method !== 'HEAD', {
     path: ['keyword'],
-    error: 'A keyword cannot be checked with HEAD requests (no response body)',
+    error: 'Un mot-clé ne peut pas être vérifié avec HEAD (réponse sans contenu).',
   });
 
 export type MonitorConfigInput = z.input<typeof monitorConfigSchema>;

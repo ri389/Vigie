@@ -12,7 +12,7 @@ const archivo = Archivo({
 
 export const metadata: Metadata = {
   title: { default: 'Vigie', template: '%s · Vigie' },
-  description: 'Uptime monitoring and public status pages.',
+  description: 'Surveillance de disponibilité et pages de statut publiques.',
 };
 
 export const viewport: Viewport = {
@@ -24,7 +24,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={archivo.variable}>
+    <html lang="fr" className={archivo.variable}>
       <body className="min-h-dvh font-sans">{children}</body>
     </html>
   );

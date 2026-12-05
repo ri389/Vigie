@@ -39,7 +39,7 @@ async function createPendingNotification(database: Db, type: 'EMAIL' | 'TELEGRAM
       monitorId: monitor.id,
       startedAt: new Date('2026-01-01T10:00:00Z'),
       errorKind: 'TIMEOUT',
-      errorMessage: 'No response within 10000 ms',
+      errorMessage: 'Aucune réponse en 10000 ms',
     },
   });
   const channel = await database.notificationChannel.create({
@@ -69,9 +69,9 @@ describe('notification delivery', () => {
 
     expect(email.sent).toHaveLength(1);
     expect(email.sent[0]?.target).toBe('ops@example.com');
-    expect(email.sent[0]?.message.subject).toBe('[Vigie] DOWN: API');
+    expect(email.sent[0]?.message.subject).toBe('[Vigie] EN PANNE : API');
     expect(email.sent[0]?.message.text).toContain(
-      'Status page: https://status.example.com/status/main',
+      'Page de statut : https://status.example.com/status/main',
     );
     const stored = await db.notification.findUniqueOrThrow({ where: { id: notification.id } });
     expect(stored).toMatchObject({ state: 'SENT', attempts: 1, lastError: null });

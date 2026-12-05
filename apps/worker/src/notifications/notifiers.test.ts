@@ -9,7 +9,7 @@ import {
   getNotifier,
 } from './notifiers';
 
-const message = { subject: '[Vigie] DOWN: API', text: '🔴 API is down.' };
+const message = { subject: '[Vigie] EN PANNE : API', text: '🔴 API est en panne.' };
 
 async function readJson(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
