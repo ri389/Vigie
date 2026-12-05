@@ -11,3 +11,4 @@ coverage/
 *.log
 .turbo/
 packages/db/src/generated/
+next-env.d.ts

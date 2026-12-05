@@ -1,4 +1,4 @@
-import type { ErrorKind } from '@vigie/core';
+import { ERROR_KIND_LABELS, type ErrorKind } from '@vigie/core';
 
 export interface AlertMessage {
   subject: string;
@@ -16,16 +16,6 @@ export interface IncidentAlertContext {
   /** Public status page URL, when the monitor appears on one. */
   statusPageUrl: string | null;
 }
-
-const ERROR_KIND_LABELS: Record<ErrorKind, string> = {
-  TIMEOUT: 'Timeout',
-  DNS: 'DNS resolution failed',
-  CONNECTION: 'Connection failed',
-  TLS: 'TLS/SSL error',
-  UNEXPECTED_STATUS: 'Unexpected HTTP status',
-  KEYWORD_MISSING: 'Expected keyword missing',
-  UNKNOWN: 'Unknown error',
-};
 
 /** "2026-01-01 14:05 UTC": alerts are read by humans, possibly in other time zones. */
 export function formatUtc(date: Date): string {

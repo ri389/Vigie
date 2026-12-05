@@ -13,6 +13,7 @@ export interface HistoryDay {
   day: string;
   uptime: number | null;
   totalChecks: number;
+  upChecks: number;
   health: DayHealth;
 }
 
@@ -66,6 +67,7 @@ export function buildDailyHistory(
       day: key,
       uptime,
       totalChecks: counts.totalChecks,
+      upChecks: counts.upChecks,
       health: classifyDay(uptime),
     });
   }

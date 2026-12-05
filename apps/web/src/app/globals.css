@@ -1,0 +1,98 @@
+@import 'tailwindcss';
+
+/*
+ * Vigie design tokens. Color carries state, not decoration: the only saturated
+ * hues are the three signals (up, warn, down).
+ */
+@theme {
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+
+  --color-fog: #edf1f2;
+  --color-surface: #f8fafa;
+  --color-ink: #14243a;
+  --color-muted: #55657a;
+  --color-rule: #d3dce0;
+  --color-up: #1e8a6e;
+  --color-warn: #c98d00;
+  --color-down: #c7372a;
+  --color-idle: #c9d3d8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-fog: #0f1a2a;
+    --color-surface: #142236;
+    --color-ink: #e6ecef;
+    --color-muted: #93a3b5;
+    --color-rule: #24354c;
+    --color-up: #3dbe98;
+    --color-warn: #f0b429;
+    --color-down: #f0604f;
+    --color-idle: #2b3b52;
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: light dark;
+    background: var(--color-fog);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Expanded width of Archivo, used only for the status headline. */
+@utility font-expanded {
+  font-stretch: 125%;
+}
+
+/* The beacon only signals when something is wrong, and never for reduced-motion users. */
+@keyframes beacon {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@utility animate-beacon {
+  animation: beacon 1.8s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/*
+ * History bar ticks are repeated 90 times per service: short class names keep
+ * the HTML small. The tooltip is CSS-only, so it works without JavaScript.
+ */
+@layer components {
+  .tick {
+    @apply relative flex-1;
+  }
+  .tick > i {
+    @apply block h-full rounded-[2px] transition-transform;
+  }
+  .tick:hover > i {
+    @apply scale-y-110;
+  }
+  .tick > span {
+    @apply bg-ink text-fog pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden -translate-x-1/2 rounded px-2 py-1 text-xs whitespace-nowrap;
+  }
+  .tick:hover > span {
+    @apply block;
+  }
+}

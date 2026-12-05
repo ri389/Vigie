@@ -25,6 +25,7 @@ n'est pas effacée : elle est marquée « Remplacée par ADR-XXX ».
 | [017](#adr-017--exécution-des-vérifications-http)                               | Exécution des vérifications HTTP                                     | Acceptée |
 | [018](#adr-018--envoi-des-alertes)                                              | Envoi des alertes                                                    | Acceptée |
 | [019](#adr-019--statistiques-calculées-en-sql)                                  | Statistiques calculées en SQL                                        | Acceptée |
+| [020](#adr-020--page-de-statut--rendu-serveur-isr-et-identité-visuelle)         | Page de statut : rendu serveur, ISR et identité visuelle             | Acceptée |
 
 ---
 
@@ -430,3 +431,51 @@ vérifie que l'agrégat SQL est identique à `summarizeChecks`.
   `date_bin`.
 - **Fuseau** : les horodatages sont stockés en UTC sans fuseau ; toutes les
   bornes de jour sont en UTC.
+
+## ADR-020 : Page de statut : rendu serveur, ISR et identité visuelle
+
+**Contexte.** La page de statut est consultée précisément quand quelque chose
+ne va pas : elle doit être rapide, robuste et lisible sans JavaScript, même si
+la base est sollicitée.
+
+**Décisions techniques.**
+
+- **Server Components uniquement** : aucun composant client. Les infobulles de
+  la barre d'historique sont en CSS pur (`:hover`), les détails de temps de
+  réponse dans un `<details>` natif, et le rafraîchissement automatique passe
+  par `<meta http-equiv="refresh" content="60">`.
+- **ISR** : `revalidate = 60` avec un `generateStaticParams` vide. Chaque page
+  est générée à sa première visite, puis servie depuis le cache. Mesures en
+  production locale : 0,9 s au premier rendu, puis 20 à 40 ms. Un pic de
+  visiteurs pendant une panne ne touche donc pas la base. Le build ne demande
+  aucune variable d'environnement.
+- **Quatre requêtes par rendu** : page et moniteurs, historique, statistiques
+  par fenêtre, incidents.
+- **Poids** : la barre répète 90 éléments par service. Des classes courtes
+  (`.tick`) et une seule infobulle par jour ramènent la page de démo de 367 à
+  142 Ko (11 Ko compressés).
+- **Accessibilité** : chaque barre est une image avec un résumé textuel
+  (« 85 jours opérationnels, 2 dégradés… ») plutôt que 90 éléments lus un à
+  un ; focus visible, `prefers-reduced-motion` respecté, contrastes vérifiés
+  en modes clair et sombre.
+- **Heures en UTC**, affichées comme telles : le rendu serveur ne connaît pas
+  le fuseau du visiteur, et une heure explicite vaut mieux qu'une heure fausse.
+
+**Identité visuelle.** « Vigie » désigne le poste de guet d'un navire. La page
+est pensée comme un journal de veille :
+
+- **la phrase d'état est l'élément fort** : en Archivo étendu, très grande, elle
+  nomme le service en panne quand il n'y en a qu'un (« Example website is
+  down. »), car c'est ce que le visiteur vient chercher ;
+- **la couleur ne porte que l'état** : fond brume, texte encre de rade, et
+  trois signaux (vert, ambre, rouge). Le fanal à côté du titre ne pulse qu'en
+  cas de panne ;
+- **une seule famille**, Archivo, dont l'axe de largeur distingue les titres
+  du texte, avec des chiffres tabulaires pour les pourcentages ;
+- **pas de cartes** : des lignes séparées par des filets, alignées à gauche.
+
+**Données de démo.** Le moniteur de démonstration en panne permanente a été
+remplacé par un point d'accès qui répond `503` une fois sur dix
+(`httpbin.org/status/200:9,503:1`). Avec la règle des 3 échecs, un incident
+s'ouvre et se résout tous les quelques jours, ce qui montre les deux types
+d'alerte sans inonder la page ni la boîte mail.

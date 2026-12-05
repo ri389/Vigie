@@ -42,7 +42,7 @@ pnpm test
 - [x] Step 3: Check worker
 - [x] Step 4: Email and Telegram alerts
 - [x] Step 5: Statistics and data retention
-- [ ] Step 6: Public status page
+- [x] Step 6: Public status page
 - [ ] Step 7: Admin dashboard
 - [ ] Step 8: Production images, deployment guide
 

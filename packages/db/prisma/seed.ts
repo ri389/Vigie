@@ -38,6 +38,8 @@ interface DemoMonitor {
   keyword?: string;
   /** Probability that a past day had some downtime, for the synthetic history. */
   flakiness: number;
+  /** Share of failed checks on every past day, for a constantly unreliable service. */
+  failureRate?: number;
 }
 
 const DEMO_MONITORS: DemoMonitor[] = [
@@ -66,12 +68,14 @@ const DEMO_MONITORS: DemoMonitor[] = [
     flakiness: 0.01,
   },
   {
-    // Always answers 503: demonstrates incidents and alerts.
-    name: 'Always failing endpoint',
-    url: 'https://httpbin.org/status/503',
+    // Answers 503 one time in ten (weighted random status): with the 3-failure rule,
+    // an incident opens every few days, which demonstrates incidents and alerts.
+    name: 'Unreliable endpoint',
+    url: 'https://httpbin.org/status/200:9,503:1',
     intervalSeconds: 300,
     timeoutMs: 15_000,
     flakiness: 0.3,
+    failureRate: 0.1,
   },
 ];
 
@@ -131,7 +135,12 @@ async function seedHistory(db: Db, monitorId: string, demo: DemoMonitor, index: 
   for (let offset = HISTORY_DAYS - 1; offset >= 1; offset -= 1) {
     const day = addUtcDays(today, -offset);
     const hadDowntime = random() < demo.flakiness;
-    const failedChecks = hadDowntime ? 1 + Math.floor(random() * checksPerDay * 0.06) : 0;
+    const failedChecks =
+      demo.failureRate === undefined
+        ? hadDowntime
+          ? 1 + Math.floor(random() * checksPerDay * 0.06)
+          : 0
+        : Math.round(checksPerDay * demo.failureRate * (0.7 + random() * 0.6));
     const avg = baseResponse + Math.floor(random() * 40);
 
     await db.dailyStat.create({
@@ -145,13 +154,16 @@ async function seedHistory(db: Db, monitorId: string, demo: DemoMonitor, index: 
       },
     });
 
-    if (failedChecks >= 3) {
+    // At most one synthetic incident per day keeps the incident list readable.
+    if (hadDowntime && failedChecks >= 3) {
       const startedAt = new Date(day.getTime() + Math.floor(random() * 20) * 3_600_000);
       await db.incident.create({
         data: {
           monitorId,
           startedAt,
-          resolvedAt: new Date(startedAt.getTime() + failedChecks * demo.intervalSeconds * 1000),
+          resolvedAt: new Date(
+            startedAt.getTime() + Math.min(failedChecks, 12) * demo.intervalSeconds * 1000,
+          ),
           resolutionReason: 'RECOVERED',
           errorKind: random() < 0.5 ? 'TIMEOUT' : 'UNEXPECTED_STATUS',
           errorMessage: 'Synthetic demo incident',
@@ -176,7 +188,7 @@ async function seedDemo(db: Db): Promise<void> {
   });
 
   for (const [index, demo] of DEMO_MONITORS.entries()) {
-    const { flakiness: _flakiness, ...config } = demo;
+    const { flakiness: _flakiness, failureRate: _failureRate, ...config } = demo;
     const monitor = await db.monitor.create({ data: config });
     await db.statusPageMonitor.create({
       data: { statusPageId: page.id, monitorId: monitor.id, position: index },

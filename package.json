@@ -22,7 +22,8 @@
     "db:deploy": "pnpm --filter @vigie/db migrate:deploy",
     "db:seed": "pnpm --filter @vigie/db seed",
     "db:studio": "pnpm --filter @vigie/db studio",
-    "dev:worker": "pnpm --filter @vigie/worker dev"
+    "dev:worker": "pnpm --filter @vigie/worker dev",
+    "dev:web": "pnpm --filter @vigie/web dev"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

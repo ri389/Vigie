@@ -175,9 +175,9 @@ describe('buildDailyHistory', () => {
       { days: 3, today },
     );
     expect(history).toEqual([
-      { day: '2026-04-08', uptime: 1, totalChecks: 100, health: 'OPERATIONAL' },
-      { day: '2026-04-09', uptime: null, totalChecks: 0, health: 'NO_DATA' },
-      { day: '2026-04-10', uptime: 0.9, totalChecks: 100, health: 'OUTAGE' },
+      { day: '2026-04-08', uptime: 1, totalChecks: 100, upChecks: 100, health: 'OPERATIONAL' },
+      { day: '2026-04-09', uptime: null, totalChecks: 0, upChecks: 0, health: 'NO_DATA' },
+      { day: '2026-04-10', uptime: 0.9, totalChecks: 100, upChecks: 90, health: 'OUTAGE' },
     ]);
   });
 

@@ -182,9 +182,10 @@ interface DayCountsRow {
 /**
  * Daily history for the status page bar, oldest first, `days` entries per monitor.
  *
- * Past days come from DailyStat. Yesterday and today come from raw results:
- * today is not complete, and yesterday may not be aggregated yet (the job runs
- * shortly after midnight). The two sources never overlap, so nothing is counted twice.
+ * Past days come from DailyStat, today from raw results (it is not complete).
+ * Yesterday uses its aggregate when it exists (computed after midnight, so
+ * complete) and raw results otherwise (before the 00:10 aggregation run). Each
+ * day comes from exactly one source, so nothing is counted twice.
  */
 export async function getDailyHistory(
   db: Db,
@@ -199,7 +200,7 @@ export async function getDailyHistory(
   if (monitorIds.length > 0) {
     const [stored, live] = await Promise.all([
       db.dailyStat.findMany({
-        where: { monitorId: { in: [...monitorIds] }, day: { gte: firstDay, lt: liveFrom } },
+        where: { monitorId: { in: [...monitorIds] }, day: { gte: firstDay, lt: today } },
         select: { monitorId: true, day: true, totalChecks: true, upChecks: true },
       }),
       db.$queryRaw<DayCountsRow[]>`
@@ -214,8 +215,14 @@ export async function getDailyHistory(
           AND "checkedAt" >= ${liveFrom} AND "checkedAt" <= ${options.now}
         GROUP BY 1, 2`,
     ]);
-    for (const row of [...stored, ...live]) {
+    const aggregated = new Set(stored.map((row) => `${row.monitorId}/${row.day.toISOString()}`));
+    for (const row of stored) {
       entries.get(row.monitorId)?.push(row);
+    }
+    for (const row of live) {
+      if (!aggregated.has(`${row.monitorId}/${row.day.toISOString()}`)) {
+        entries.get(row.monitorId)?.push(row);
+      }
     }
   }
 

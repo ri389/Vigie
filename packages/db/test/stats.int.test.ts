@@ -178,31 +178,50 @@ describe('getWindowStats', () => {
 });
 
 describe('getDailyHistory', () => {
-  it('combines stored aggregates with live results without double counting', async () => {
+  const now = new Date('2026-03-12T08:00:00Z');
+  const yesterdayResults = [
+    { checkedAt: new Date('2026-03-11T10:00:00Z'), status: 'UP', responseTimeMs: 10 },
+    { checkedAt: new Date('2026-03-11T11:00:00Z'), status: 'UP', responseTimeMs: 10 },
+  ] as const;
+
+  it('uses aggregates for past days and raw results for today', async () => {
     const monitor = await createMonitor();
-    const now = new Date('2026-03-12T08:00:00Z');
-    // Stored aggregate for two days ago.
     await db.dailyStat.create({
       data: { monitorId: monitor.id, day: new Date('2026-03-10'), totalChecks: 100, upChecks: 90 },
     });
-    // Yesterday: already aggregated AND present in raw results (aggregate must be ignored).
-    await db.dailyStat.create({
-      data: { monitorId: monitor.id, day: new Date('2026-03-11'), totalChecks: 999, upChecks: 0 },
-    });
     await insertResults(monitor.id, [
-      { checkedAt: new Date('2026-03-11T10:00:00Z'), status: 'UP', responseTimeMs: 10 },
-      { checkedAt: new Date('2026-03-11T11:00:00Z'), status: 'UP', responseTimeMs: 10 },
       { checkedAt: new Date('2026-03-12T07:00:00Z'), status: 'DOWN', responseTimeMs: null },
+      // Outside the window: ignored.
+      { checkedAt: new Date('2026-03-12T09:00:00Z'), status: 'UP', responseTimeMs: 10 },
     ]);
 
     const history = (await getDailyHistory(db, [monitor.id], { now, days: 4 })).get(monitor.id);
 
     expect(history).toEqual([
-      { day: '2026-03-09', uptime: null, totalChecks: 0, health: 'NO_DATA' },
-      { day: '2026-03-10', uptime: 0.9, totalChecks: 100, health: 'OUTAGE' },
-      { day: '2026-03-11', uptime: 1, totalChecks: 2, health: 'OPERATIONAL' },
-      { day: '2026-03-12', uptime: 0, totalChecks: 1, health: 'OUTAGE' },
+      { day: '2026-03-09', uptime: null, totalChecks: 0, upChecks: 0, health: 'NO_DATA' },
+      { day: '2026-03-10', uptime: 0.9, totalChecks: 100, upChecks: 90, health: 'OUTAGE' },
+      { day: '2026-03-11', uptime: null, totalChecks: 0, upChecks: 0, health: 'NO_DATA' },
+      { day: '2026-03-12', uptime: 0, totalChecks: 1, upChecks: 0, health: 'OUTAGE' },
     ]);
+  });
+
+  it('uses raw results for yesterday until it is aggregated', async () => {
+    const monitor = await createMonitor();
+    await insertResults(monitor.id, [...yesterdayResults]);
+
+    const history = (await getDailyHistory(db, [monitor.id], { now, days: 2 })).get(monitor.id);
+
+    expect(history?.[0]).toMatchObject({ day: '2026-03-11', totalChecks: 2, upChecks: 2 });
+  });
+
+  it('uses the aggregate for yesterday once it exists, without double counting', async () => {
+    const monitor = await createMonitor();
+    await insertResults(monitor.id, [...yesterdayResults]);
+    await aggregateDay(db, new Date('2026-03-11T00:00:00Z'));
+
+    const history = (await getDailyHistory(db, [monitor.id], { now, days: 2 })).get(monitor.id);
+
+    expect(history?.[0]).toMatchObject({ day: '2026-03-11', totalChecks: 2, upChecks: 2 });
   });
 });
 
