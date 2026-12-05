@@ -1,0 +1,177 @@
+/**
+ * Development and demo seed. Idempotent: running it twice does not duplicate data.
+ *
+ * - Creates (or updates the password of) the admin account from ADMIN_EMAIL / ADMIN_PASSWORD.
+ * - On an empty database, creates a demo status page with a few monitors.
+ * - With SEED_DEMO_HISTORY=true, also generates 90 days of synthetic daily statistics
+ *   and a few past incidents so the status page is meaningful on first launch.
+ *   Synthetic data is deterministic (seeded PRNG) and only ever written for past days.
+ */
+import { addUtcDays, startOfUtcDay } from '@vigie/core';
+import { parseEnv } from '@vigie/shared';
+import { z } from 'zod';
+import { createDb, type Db } from '../src/client';
+import type { HttpMethod } from '../src/generated/prisma/client';
+import { hashPassword } from '../src/password';
+
+const env = parseEnv(
+  z.object({
+    DATABASE_URL: z.string().min(1),
+    ADMIN_EMAIL: z.email(),
+    ADMIN_PASSWORD: z.string().min(12, 'Use at least 12 characters'),
+    SEED_DEMO_HISTORY: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+  }),
+);
+
+interface DemoMonitor {
+  name: string;
+  url: string;
+  method?: HttpMethod;
+  intervalSeconds: number;
+  timeoutMs: number;
+  expectedStatus?: number;
+  keyword?: string;
+  /** Probability that a past day had some downtime, for the synthetic history. */
+  flakiness: number;
+}
+
+const DEMO_MONITORS: DemoMonitor[] = [
+  {
+    name: 'Example website',
+    url: 'https://example.com',
+    intervalSeconds: 60,
+    timeoutMs: 10_000,
+    keyword: 'Example Domain',
+    flakiness: 0.02,
+  },
+  {
+    name: 'GitHub status API',
+    url: 'https://www.githubstatus.com/api/v2/status.json',
+    intervalSeconds: 120,
+    timeoutMs: 10_000,
+    keyword: 'indicator',
+    flakiness: 0.05,
+  },
+  {
+    name: 'Wikipedia',
+    url: 'https://www.wikipedia.org',
+    method: 'HEAD',
+    intervalSeconds: 300,
+    timeoutMs: 15_000,
+    flakiness: 0.01,
+  },
+  {
+    // Always answers 503: demonstrates incidents and alerts.
+    name: 'Always failing endpoint',
+    url: 'https://httpbin.org/status/503',
+    intervalSeconds: 300,
+    timeoutMs: 15_000,
+    flakiness: 0.3,
+  },
+];
+
+const HISTORY_DAYS = 90;
+
+/** Small deterministic PRNG (mulberry32), so demo data is identical on every run. */
+function createRandom(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+async function seedAdmin(db: Db): Promise<void> {
+  const passwordHash = await hashPassword(env.ADMIN_PASSWORD);
+  await db.adminUser.upsert({
+    where: { email: env.ADMIN_EMAIL },
+    create: { email: env.ADMIN_EMAIL, passwordHash },
+    update: { passwordHash },
+  });
+  console.log(`Admin account ready: ${env.ADMIN_EMAIL}`);
+}
+
+async function seedHistory(db: Db, monitorId: string, demo: DemoMonitor, index: number) {
+  const random = createRandom(index + 1);
+  const today = startOfUtcDay(new Date());
+  const checksPerDay = Math.floor(86_400 / demo.intervalSeconds);
+  const baseResponse = 80 + Math.floor(random() * 200);
+
+  for (let offset = HISTORY_DAYS - 1; offset >= 1; offset -= 1) {
+    const day = addUtcDays(today, -offset);
+    const hadDowntime = random() < demo.flakiness;
+    const failedChecks = hadDowntime ? 1 + Math.floor(random() * checksPerDay * 0.06) : 0;
+    const avg = baseResponse + Math.floor(random() * 40);
+
+    await db.dailyStat.create({
+      data: {
+        monitorId,
+        day,
+        totalChecks: checksPerDay,
+        upChecks: checksPerDay - failedChecks,
+        avgResponseMs: avg,
+        p95ResponseMs: Math.round(avg * (1.6 + random())),
+      },
+    });
+
+    if (failedChecks >= 3) {
+      const startedAt = new Date(day.getTime() + Math.floor(random() * 20) * 3_600_000);
+      await db.incident.create({
+        data: {
+          monitorId,
+          startedAt,
+          resolvedAt: new Date(startedAt.getTime() + failedChecks * demo.intervalSeconds * 1000),
+          resolutionReason: 'RECOVERED',
+          errorKind: random() < 0.5 ? 'TIMEOUT' : 'UNEXPECTED_STATUS',
+          errorMessage: 'Synthetic demo incident',
+        },
+      });
+    }
+  }
+}
+
+async function seedDemo(db: Db): Promise<void> {
+  if ((await db.monitor.count()) > 0) {
+    console.log('Monitors already exist: demo data skipped.');
+    return;
+  }
+
+  const page = await db.statusPage.create({
+    data: {
+      slug: 'demo',
+      title: 'Vigie demo',
+      description: 'Live status of a few public services, monitored by Vigie.',
+    },
+  });
+
+  for (const [index, demo] of DEMO_MONITORS.entries()) {
+    const { flakiness: _flakiness, ...config } = demo;
+    const monitor = await db.monitor.create({ data: config });
+    await db.statusPageMonitor.create({
+      data: { statusPageId: page.id, monitorId: monitor.id, position: index },
+    });
+    if (env.SEED_DEMO_HISTORY) {
+      await seedHistory(db, monitor.id, demo, index);
+    }
+  }
+
+  console.log(
+    `Demo status page /status/${page.slug} with ${String(DEMO_MONITORS.length)} monitors` +
+      (env.SEED_DEMO_HISTORY
+        ? ` and ${String(HISTORY_DAYS - 1)} past days of synthetic history.`
+        : '.'),
+  );
+}
+
+const db = createDb({ connectionString: env.DATABASE_URL, maxConnections: 2 });
+try {
+  await seedAdmin(db);
+  await seedDemo(db);
+} finally {
+  await db.$disconnect();
+}

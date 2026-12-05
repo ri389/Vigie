@@ -20,6 +20,8 @@ Requirements: Node.js 22+, pnpm 9+, Docker.
 pnpm install
 cp .env.example .env          # adjust host ports if the defaults are taken
 pnpm infra:up                 # PostgreSQL, Redis and Mailpit (http://localhost:8025)
+pnpm db:migrate               # apply migrations
+pnpm db:seed                  # admin account + demo data
 pnpm test
 ```
 
@@ -36,7 +38,7 @@ pnpm test
 
 - [x] Step 0: Tooling, CI, development infrastructure
 - [x] Step 1: Pure domain logic (incidents, uptime, statistics)
-- [ ] Step 2: Database schema, migrations, seed
+- [x] Step 2: Database schema, migrations, seed
 - [ ] Step 3: Check worker
 - [ ] Step 4: Email and Telegram alerts
 - [ ] Step 5: Statistics and data retention

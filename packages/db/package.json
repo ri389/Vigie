@@ -1,0 +1,33 @@
+{
+  "name": "@vigie/db",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Prisma schema, migrations, seed and database access",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate": "prisma generate",
+    "migrate:dev": "prisma migrate dev",
+    "migrate:deploy": "prisma migrate deploy",
+    "seed": "prisma db seed",
+    "studio": "prisma studio",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@vigie/core": "workspace:^",
+    "@vigie/shared": "workspace:^",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.2",
+    "@types/node": "^22",
+    "dotenv": "^18.0.10",
+    "prisma": "7.10.1",
+    "tsx": "^4.23.15"
+  }
+}

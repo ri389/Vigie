@@ -1,0 +1,203 @@
+// Vigie database schema.
+// Design notes and trade-offs: docs/decisions.md (ADR-004, ADR-006, ADR-007).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MonitorStatus {
+  PENDING
+  UP
+  DOWN
+  PAUSED
+}
+
+enum CheckStatus {
+  UP
+  DOWN
+}
+
+enum ErrorKind {
+  TIMEOUT
+  DNS
+  CONNECTION
+  TLS
+  UNEXPECTED_STATUS
+  KEYWORD_MISSING
+  UNKNOWN
+}
+
+enum HttpMethod {
+  GET
+  HEAD
+  POST
+}
+
+enum ChannelType {
+  EMAIL
+  TELEGRAM
+}
+
+enum IncidentEvent {
+  OPENED
+  RESOLVED
+}
+
+enum ResolutionReason {
+  RECOVERED
+  MONITOR_PAUSED
+}
+
+enum DeliveryState {
+  PENDING
+  SENT
+  FAILED
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Monitor {
+  id               String     @id @default(cuid())
+  name             String
+  url              String
+  method           HttpMethod @default(GET)
+  intervalSeconds  Int
+  timeoutMs        Int
+  expectedStatus   Int        @default(200)
+  keyword          String?
+  failureThreshold Int        @default(3)
+
+  // Current state, maintained by the worker so reads never scan the history.
+  status              MonitorStatus @default(PENDING)
+  consecutiveFailures Int           @default(0)
+  lastCheckedAt       DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  checks      CheckResult[]
+  dailyStats  DailyStat[]
+  incidents   Incident[]
+  statusPages StatusPageMonitor[]
+}
+
+/// Raw check results. Hot table: kept 30 days, then purged (ADR-007).
+model CheckResult {
+  id             BigInt      @id @default(autoincrement())
+  monitorId      String
+  checkedAt      DateTime
+  status         CheckStatus
+  statusCode     Int?
+  responseTimeMs Int?
+  errorKind      ErrorKind?
+  errorMessage   String?
+
+  monitor Monitor @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@index([monitorId, checkedAt(sort: Desc)])
+  @@index([checkedAt])
+}
+
+/// One row per monitor and UTC day, kept indefinitely.
+model DailyStat {
+  monitorId     String
+  day           DateTime @db.Date
+  totalChecks   Int
+  upChecks      Int
+  avgResponseMs Int?
+  p95ResponseMs Int?
+
+  monitor Monitor @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@id([monitorId, day])
+  @@index([day])
+}
+
+/// At most one open incident per monitor, enforced by a partial unique index
+/// created in SQL (see the init migration): Prisma cannot express it.
+model Incident {
+  id               String            @id @default(cuid())
+  monitorId        String
+  startedAt        DateTime
+  resolvedAt       DateTime?
+  resolutionReason ResolutionReason?
+  errorKind        ErrorKind?
+  errorMessage     String?
+
+  monitor       Monitor        @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  notifications Notification[]
+
+  @@index([monitorId, startedAt(sort: Desc)])
+  @@index([startedAt(sort: Desc)])
+}
+
+model StatusPage {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  monitors StatusPageMonitor[]
+}
+
+model StatusPageMonitor {
+  statusPageId String
+  monitorId    String
+  displayName  String?
+  position     Int     @default(0)
+
+  statusPage StatusPage @relation(fields: [statusPageId], references: [id], onDelete: Cascade)
+  monitor    Monitor    @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@id([statusPageId, monitorId])
+  @@index([monitorId])
+}
+
+/// Where alerts go. Secrets (SMTP credentials, Telegram bot token) stay in
+/// environment variables; `target` is an email address or a Telegram chat id.
+model NotificationChannel {
+  id        String      @id @default(cuid())
+  type      ChannelType
+  name      String
+  target    String
+  enabled   Boolean     @default(true)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  notifications Notification[]
+
+  @@unique([type, target])
+}
+
+/// Transactional outbox and delivery log (ADR-006).
+model Notification {
+  id         String        @id @default(cuid())
+  incidentId String
+  channelId  String
+  event      IncidentEvent
+  state      DeliveryState @default(PENDING)
+  attempts   Int           @default(0)
+  lastError  String?
+  sentAt     DateTime?
+  createdAt  DateTime      @default(now())
+
+  incident Incident            @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  channel  NotificationChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([incidentId, channelId, event])
+  @@index([state, createdAt])
+}

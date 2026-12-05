@@ -20,6 +20,8 @@ n'est pas effacée : elle est marquée « Remplacée par ADR-XXX ».
 | [012](#adr-012--configuration-validée-au-démarrage-avec-zod)                    | Configuration validée au démarrage avec Zod                          | Acceptée |
 | [013](#adr-013--mise-en-pause-dun-moniteur-en-incident)                         | Mise en pause d'un moniteur en incident                              | Acceptée |
 | [014](#adr-014--règles-de-calcul-des-statistiques)                              | Règles de calcul des statistiques                                    | Acceptée |
+| [015](#adr-015--prisma-7-adaptateur-pg-et-contraintes-sql-manuelles)            | Prisma 7, adaptateur pg et contraintes SQL manuelles                 | Acceptée |
+| [016](#adr-016--seed-avec-historique-de-démonstration)                          | Seed avec historique de démonstration                                | Acceptée |
 
 ---
 
@@ -271,3 +273,46 @@ doivent être explicites.
 - **Agrégats de plusieurs jours** : on additionne les compteurs puis on divise ;
   on ne fait jamais la moyenne des pourcentages journaliers, qui donnerait le
   même poids à un jour de 10 vérifications et à un jour de 2 880.
+
+## ADR-015 : Prisma 7, adaptateur pg et contraintes SQL manuelles
+
+**Contexte.** Au démarrage du projet, l'étiquette `latest` de Prisma pointe vers
+une version candidate de la 8.0. Par ailleurs, certaines règles d'intégrité ne
+s'expriment pas dans le schéma Prisma.
+
+**Décisions.**
+
+- **Version** : Prisma 7.10 (dernière version stable), sans moteur Rust : le
+  client passe par l'adaptateur `@prisma/adapter-pg` (node-postgres). Le client
+  est généré en TypeScript dans `src/generated/` (non versionné).
+- **Configuration** : `prisma.config.ts` charge le `.env` unique à la racine du
+  monorepo.
+- **Contraintes manuelles** ajoutées à la migration initiale :
+  - index unique partiel `Incident(monitorId) WHERE resolvedAt IS NULL` : au plus
+    un incident ouvert par moniteur, garanti même en cas de concurrence ;
+  - contraintes `CHECK` qui reprennent les règles de validation (intervalle de
+    30 à 600 s, délai inférieur à l'intervalle, compteurs cohérents, incident
+    résolu après son début).
+
+**Vérifications.** `prisma migrate diff` ne détecte aucune dérive : Prisma ne
+cherche pas à supprimer ces objets lors des migrations suivantes. Les tests
+d'intégration vérifient chacune de ces contraintes sur un vrai Postgres.
+
+**Conséquences.** La validation applicative (Zod) reste la première barrière et
+donne des messages clairs ; la base est le dernier rempart.
+
+## ADR-016 : Seed avec historique de démonstration
+
+**Contexte.** Sans historique, la page de statut d'une installation neuve est
+vide pendant des semaines : elle ne montre rien de la barre de 90 jours.
+
+**Décision.** Le seed crée le compte administrateur, une page `/status/demo` et
+quatre moniteurs publics, dont un qui échoue volontairement (`503`) pour montrer
+les incidents. Avec `SEED_DEMO_HISTORY=true`, il génère aussi 89 jours passés
+de statistiques journalières et quelques incidents résolus, de façon
+déterministe (PRNG à graine fixe). Les incidents synthétiques sont marqués
+« Synthetic demo incident ».
+
+**Conséquences.** Démonstration immédiate en local et pour les captures. En
+production, `SEED_DEMO_HISTORY` reste à `false` : seules des données réelles
+apparaissent.

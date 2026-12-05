@@ -9,6 +9,7 @@
   },
   "type": "module",
   "scripts": {
+    "postinstall": "pnpm --filter @vigie/db generate",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -16,7 +17,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "infra:up": "docker compose -f docker-compose.dev.yml up -d",
-    "infra:down": "docker compose -f docker-compose.dev.yml down"
+    "infra:down": "docker compose -f docker-compose.dev.yml down",
+    "db:migrate": "pnpm --filter @vigie/db migrate:dev",
+    "db:deploy": "pnpm --filter @vigie/db migrate:deploy",
+    "db:seed": "pnpm --filter @vigie/db seed",
+    "db:studio": "pnpm --filter @vigie/db studio"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
