@@ -1,0 +1,27 @@
+{
+  "name": "@vigie/worker",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Schedules and runs checks, tracks incidents, sends alerts",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@vigie/core": "workspace:^",
+    "@vigie/db": "workspace:^",
+    "@vigie/shared": "workspace:^",
+    "bullmq": "^6.7.12",
+    "ioredis": "^6.1.0",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "pino-pretty": "^13.2.0",
+    "testcontainers": "^12.2.2",
+    "tsx": "^4.23.15"
+  }
+}

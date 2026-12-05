@@ -22,6 +22,7 @@ n'est pas effacée : elle est marquée « Remplacée par ADR-XXX ».
 | [014](#adr-014--règles-de-calcul-des-statistiques)                              | Règles de calcul des statistiques                                    | Acceptée |
 | [015](#adr-015--prisma-7-adaptateur-pg-et-contraintes-sql-manuelles)            | Prisma 7, adaptateur pg et contraintes SQL manuelles                 | Acceptée |
 | [016](#adr-016--seed-avec-historique-de-démonstration)                          | Seed avec historique de démonstration                                | Acceptée |
+| [017](#adr-017--exécution-des-vérifications-http)                               | Exécution des vérifications HTTP                                     | Acceptée |
 
 ---
 
@@ -316,3 +317,38 @@ déterministe (PRNG à graine fixe). Les incidents synthétiques sont marqués
 **Conséquences.** Démonstration immédiate en local et pour les captures. En
 production, `SEED_DEMO_HISTORY` reste à `false` : seules des données réelles
 apparaissent.
+
+## ADR-017 : Exécution des vérifications HTTP
+
+**Contexte.** La façon de mesurer et d'enregistrer une vérification détermine la
+fiabilité des statistiques et des alertes.
+
+**Décisions.**
+
+- **Client HTTP** : `fetch` natif de Node.js (undici), sans dépendance. Les
+  redirections sont suivies.
+- **Temps de réponse** : mesuré jusqu'à la réception des en-têtes. C'est la
+  latence du service, indépendante de la taille de la page.
+- **Délai d'expiration** : `AbortSignal.timeout` couvre toute la vérification,
+  lecture du corps comprise.
+- **Mot-clé** : corps lu en flux, au plus 1 Mo, arrêt dès que le mot-clé est
+  trouvé. Un mot-clé coupé entre deux paquets est quand même détecté.
+- **Classification des erreurs** : la chaîne `cause` de l'erreur est parcourue
+  pour la ranger dans une catégorie stable (`TIMEOUT`, `DNS`, `CONNECTION`,
+  `TLS`…), affichée dans les alertes et l'administration.
+- **Pas de retry** : un échec est un résultat, pas une erreur à rejouer. Les
+  retries masqueraient les pannes intermittentes ; la règle des N échecs
+  consécutifs joue déjà ce rôle de filtre.
+- **Enregistrement atomique** : résultat, état du moniteur et incident sont
+  écrits dans une seule transaction, la ligne du moniteur étant verrouillée
+  (`SELECT … FOR UPDATE`). Un test lance 5 échecs en parallèle et vérifie qu'un
+  seul incident s'ouvre.
+- **Configuration lue à chaque exécution** : une modification de l'URL ou du
+  délai s'applique dès la vérification suivante. Seul un changement
+  d'intervalle demande de resynchroniser la planification.
+- **Réconciliation sans effet de bord** : un planning dont l'intervalle est déjà
+  correct n'est pas réécrit, ce qui évite de décaler les vérifications toutes
+  les 5 minutes.
+
+**Conséquences.** Le worker est sans état : on peut le redémarrer à tout moment.
+L'arrêt propre (`SIGTERM`) laisse terminer les vérifications en cours.

@@ -39,7 +39,7 @@ pnpm test
 - [x] Step 0: Tooling, CI, development infrastructure
 - [x] Step 1: Pure domain logic (incidents, uptime, statistics)
 - [x] Step 2: Database schema, migrations, seed
-- [ ] Step 3: Check worker
+- [x] Step 3: Check worker
 - [ ] Step 4: Email and Telegram alerts
 - [ ] Step 5: Statistics and data retention
 - [ ] Step 6: Public status page
