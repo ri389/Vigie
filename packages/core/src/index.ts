@@ -7,3 +7,4 @@ export * from './stats/percentile';
 export * from './stats/time';
 export * from './stats/uptime';
 export * from './labels';
+export * from './channel/config';

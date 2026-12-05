@@ -17,7 +17,7 @@ import { hashPassword } from '../src/password';
 const env = parseEnv(
   z.object({
     DATABASE_URL: z.string().min(1),
-    ADMIN_EMAIL: z.email(),
+    ADMIN_EMAIL: z.email().transform((email) => email.toLowerCase()),
     ADMIN_PASSWORD: z.string().min(12, 'Use at least 12 characters'),
     SEED_DEMO_HISTORY: z
       .enum(['true', 'false'])

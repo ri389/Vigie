@@ -166,6 +166,8 @@ partitionnement reste une évolution possible.
 
 ## ADR-008 : Tailwind, shadcn/ui et Recharts
 
+> **Remplacée en partie par ADR-021** : ni shadcn/ui ni Recharts au final.
+
 **Contexte.** Il faut une interface d'administration soignée sans y passer un
 temps disproportionné, et une page de statut légère qui fonctionne sans JS.
 
@@ -479,3 +481,47 @@ remplacé par un point d'accès qui répond `503` une fois sur dix
 (`httpbin.org/status/200:9,503:1`). Avec la règle des 3 échecs, un incident
 s'ouvre et se résout tous les quelques jours, ce qui montre les deux types
 d'alerte sans inonder la page ni la boîte mail.
+
+## ADR-021 : Administration : authentification, formulaires et graphiques
+
+**Contexte.** L'administration est réservée à un ou quelques administrateurs.
+Elle doit rester simple, mais un formulaire de connexion exposé sur Internet
+doit résister aux attaques courantes.
+
+**Authentification.**
+
+- **Session sans état** : un JWT HS256 (jose) signé avec `SESSION_SECRET`,
+  valable 7 jours, dans un cookie `httpOnly`, `SameSite=Lax`, et `Secure` quand
+  `PUBLIC_BASE_URL` est en HTTPS. Il n'y a pas de table de sessions : la
+  déconnexion supprime le cookie, et changer le secret déconnecte tout le monde.
+- **Mots de passe** hachés en argon2id (`@node-rs/argon2`). Quand l'email est
+  inconnu, un hachage factice est quand même vérifié : la réponse prend le même
+  temps et ne révèle pas quels comptes existent.
+- **Limitation** : 5 tentatives par IP sur 15 minutes (compteur Redis à fenêtre
+  fixe). Si Redis est indisponible, la limite est levée plutôt que de bloquer
+  l'administrateur.
+- **Défense en profondeur** : `proxy.ts` redirige les visiteurs anonymes de
+  `/admin`, mais chaque page et chaque Server Action revérifie la session
+  (`requireAdmin`), car une action peut être appelée directement.
+- **Redirection après connexion** limitée aux chemins `/admin`, pour empêcher
+  toute redirection ouverte via `?next=`.
+
+**Formulaires.** Ils utilisent les Server Actions et `useActionState`, et sont
+validés par les mêmes schémas Zod que le domaine (`monitorConfigSchema`,
+`notificationChannelSchema`). Ils fonctionnent sans JavaScript. Comme React
+réinitialise un formulaire après une action, la clé du `<form>` dépend de l'état
+renvoyé : en cas d'erreur, les champs, y compris les `<select>`, reprennent
+les valeurs saisies.
+
+**Prise en compte par le worker.** Après une création, une modification, une
+pause ou une suppression, l'application publie un message `monitor-changed` sur
+la file `control`, et le worker met à jour la planification. Si Redis est
+indisponible, la réconciliation périodique (toutes les 5 minutes) rattrape
+l'écart.
+
+**Graphique en SVG serveur.** Recharts ajouterait environ 100 Ko de JavaScript
+pour une seule courbe. Le graphique des temps de réponse (moyenne et p95) est
+donc calculé côté serveur (`lib/chart.ts`, testé) et rendu en SVG. Un trou dans
+les données coupe la courbe, et les points isolés sont dessinés comme des
+points. Pour la même raison, shadcn/ui n'est pas utilisé : quelques classes
+Tailwind (`.field`, `.btn-*`) suffisent pour une dizaine d'écrans.

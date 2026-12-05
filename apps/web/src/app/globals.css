@@ -96,3 +96,27 @@
     @apply block;
   }
 }
+
+/* Admin form controls, shared by every form. */
+@layer components {
+  .field {
+    @apply border-rule bg-surface text-ink block w-full rounded-md border px-3 py-2 text-base;
+    @apply focus-visible:border-ink focus-visible:outline-none;
+  }
+  .field[aria-invalid='true'] {
+    @apply border-down;
+  }
+  .btn-primary {
+    @apply bg-ink text-fog inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-semibold;
+    @apply hover:opacity-90 disabled:cursor-wait disabled:opacity-60;
+  }
+  .btn-secondary {
+    @apply border-rule text-ink hover:border-ink inline-flex items-center justify-center rounded-md border px-4 py-2 text-sm font-semibold;
+  }
+  .btn-danger {
+    @apply bg-down inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-semibold text-white hover:opacity-90;
+  }
+  .link {
+    @apply underline decoration-1 underline-offset-4 hover:decoration-2;
+  }
+}

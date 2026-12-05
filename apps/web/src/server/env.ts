@@ -6,6 +6,10 @@ const webEnvSchema = z.object({
   NODE_ENV: envFields.nodeEnv,
   DATABASE_URL: envFields.databaseUrl,
   REDIS_URL: envFields.redisUrl,
+  /** Signs admin session cookies. Generate with `openssl rand -base64 48`. */
+  SESSION_SECRET: z.string().min(32, 'Use at least 32 characters'),
+  /** Public URL of the app. Session cookies are marked Secure when it is https. */
+  PUBLIC_BASE_URL: optionalEnv(z.url({ protocol: /^https?$/ })),
   /** Status page shown at the site root. Without it, the root redirects to the admin. */
   DEFAULT_STATUS_PAGE: optionalEnv(z.string().regex(/^[a-z0-9-]+$/)),
 });

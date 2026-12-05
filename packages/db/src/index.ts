@@ -13,3 +13,12 @@ export {
   type ResponseTimePoint,
   type WindowStats,
 } from './stats';
+export {
+  createMonitor,
+  deleteMonitor,
+  pauseMonitor,
+  resumeMonitor,
+  updateMonitor,
+  type PauseOutcome,
+  type ResumeOutcome,
+} from './monitors';
