@@ -2,7 +2,8 @@
  * Development and demo seed. Idempotent: running it twice does not duplicate data.
  *
  * - Creates (or updates the password of) the admin account from ADMIN_EMAIL / ADMIN_PASSWORD.
- * - On an empty database, creates a demo status page with a few monitors.
+ * - On an empty database, creates a demo status page with a few monitors, or with
+ *   SEED_DEMO=false an empty status page (slug "status") for your own monitors.
  * - With SEED_DEMO_HISTORY=true, also generates 90 days of synthetic daily statistics
  *   and a few past incidents so the status page is meaningful on first launch.
  *   Synthetic data is deterministic (seeded PRNG) and only ever written for past days.
@@ -19,6 +20,10 @@ const env = parseEnv(
     DATABASE_URL: z.string().min(1),
     ADMIN_EMAIL: z.email().transform((email) => email.toLowerCase()),
     ADMIN_PASSWORD: z.string().min(12, 'Use at least 12 characters'),
+    SEED_DEMO: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
     SEED_DEMO_HISTORY: z
       .enum(['true', 'false'])
       .default('false')
@@ -206,11 +211,21 @@ async function seedDemo(db: Db): Promise<void> {
   );
 }
 
+/** Production start: one empty status page, to which monitors are added from the admin. */
+async function seedEmptyStatusPage(db: Db): Promise<void> {
+  if ((await db.statusPage.count()) > 0) return;
+  const page = await db.statusPage.create({
+    data: { slug: 'status', title: 'État des services' },
+  });
+  console.log(`Empty status page /status/${page.slug}: show monitors on it from the admin.`);
+}
+
 const db = createDb({ connectionString: env.DATABASE_URL, maxConnections: 2 });
 try {
   await seedAdmin(db);
   await seedAlertChannels(db);
-  await seedDemo(db);
+  if (env.SEED_DEMO) await seedDemo(db);
+  else await seedEmptyStatusPage(db);
 } finally {
   await db.$disconnect();
 }

@@ -1,0 +1,123 @@
+# Full stack: PostgreSQL, Redis, migrations, web app and worker.
+#
+#   cp .env.example .env     # then set POSTGRES_PASSWORD and SESSION_SECRET
+#   docker compose up -d     # builds the images if they are not present
+#
+# On a server, pull the images published by the CI instead of building them:
+#   docker compose pull && docker compose up -d
+# HTTPS with Caddy (set VIGIE_DOMAIN): docker compose --profile https up -d
+name: vigie
+
+x-connections: &connections
+  DATABASE_URL: postgresql://vigie:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/vigie
+  REDIS_URL: redis://redis:6379
+  NODE_ENV: production
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vigie
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: vigie
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U vigie -d vigie']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # BullMQ requires keys to never be evicted; AOF keeps schedules across restarts.
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Applies pending migrations, then exits. The app services wait for it.
+  # Seed: docker compose run --rm migrate npm run seed
+  migrate:
+    image: ghcr.io/${VIGIE_IMAGE_OWNER:-ri389}/vigie-tools:${VIGIE_VERSION:-latest}
+    build:
+      context: .
+      target: tools
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *connections
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  web:
+    image: ghcr.io/${VIGIE_IMAGE_OWNER:-ri389}/vigie-web:${VIGIE_VERSION:-latest}
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *connections
+    ports:
+      - '127.0.0.1:${WEB_PORT:-3000}:3000'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  worker:
+    image: ghcr.io/${VIGIE_IMAGE_OWNER:-ri389}/vigie-worker:${VIGIE_VERSION:-latest}
+    build:
+      context: .
+      target: worker
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *connections
+      WORKER_HEALTH_PORT: 3001
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    # Lets in-flight checks finish (BullMQ workers close gracefully on SIGTERM).
+    stop_grace_period: 30s
+
+  # Optional HTTPS reverse proxy: docker compose --profile https up -d
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    environment:
+      VIGIE_DOMAIN: ${VIGIE_DOMAIN:-localhost}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+
+volumes:
+  postgres-data:
+  redis-data:
+  caddy-data:
+  caddy-config:

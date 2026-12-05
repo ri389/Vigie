@@ -7,6 +7,11 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "files": [
+    "prisma",
+    "src",
+    "prisma.config.ts"
+  ],
   "scripts": {
     "generate": "prisma generate",
     "migrate:dev": "prisma migrate dev",

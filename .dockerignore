@@ -1,0 +1,16 @@
+# Everything is rebuilt inside the image: never send local builds or secrets.
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/*.log
+packages/db/src/generated
+.env
+.env.*
+!.env.example
+.git
+.github
+.vscode
+.idea
+docs/screenshots

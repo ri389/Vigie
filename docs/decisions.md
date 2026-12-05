@@ -548,3 +548,41 @@ justifie pas.
 **Conséquences.** Ajouter une langue demanderait d'extraire les textes dans des
 catalogues (next-intl par exemple). Les textes sont aujourd'hui regroupés par
 composant, ce qui garde cette migration simple.
+
+## ADR-023 : Images de production
+
+**Contexte.** ADR-010 prévoit des images construites par la CI et déployées
+avec Docker Compose. Les paquets internes exposent leurs sources TypeScript
+(ADR-011), que Node ne peut pas exécuter depuis `node_modules`.
+
+**Décision.** Un seul `Dockerfile` multi-étapes : une étape de build commune,
+puis trois images légères basées sur `node:22-alpine`, qui s'exécutent avec
+l'utilisateur `node`.
+
+- **web** : sortie `standalone` de Next.js. Elle ne contient que les fichiers
+  réellement utilisés par le serveur (traçage depuis la racine du monorepo).
+- **worker** : esbuild empaquette le worker et les paquets `@vigie/*` dans un
+  seul fichier (`dist/main.js`, avec source maps). Les paquets tiers restent
+  externes et sont installés par `pnpm deploy --prod` dans un `node_modules`
+  à plat. Ceux qu'importe le code empaqueté (Prisma, argon2) sont déclarés
+  comme dépendances directes du worker.
+- **tools** : le paquet `@vigie/db` avec la CLI Prisma et tsx, pour les
+  migrations et le seed. Il est exécuté une fois par le service `migrate`,
+  dont dépendent le web et le worker (`service_completed_successfully`) : une
+  mise à jour applique ses migrations avant de démarrer le nouveau code.
+
+**Santé.** Chaque image applicative a un `HEALTHCHECK` (`/api/health` pour le
+web, `/health` pour le worker) qui vérifie aussi la base et Redis. Le compose
+attend ces états, et le worker dispose de 30 secondes pour terminer les
+vérifications en cours à l'arrêt.
+
+**CI.** La CI construit les trois images, démarre la pile complète avec ces
+images (`docker compose up --wait`), lance le seed, interroge la page de
+statut, l'admin et les deux healthchecks, puis publie les images sur GHCR
+(`latest` et `sha-<commit>`) uniquement pour `main`. Les images publiées sont
+donc celles qui ont été testées.
+
+**Conséquences.** L'image tools embarque les dépendances de développement du
+paquet db (environ 200 Mo compressés). Elle ne tourne que quelques secondes à
+chaque déploiement. Le seed garde le même comportement en production : avec
+`SEED_DEMO=false`, il crée l'administrateur et une page de statut vide.
