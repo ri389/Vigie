@@ -9,6 +9,11 @@ export const workerEnvSchema = z
     REDIS_URL: envFields.redisUrl,
     /** How many checks run in parallel in this worker process. */
     CHECK_CONCURRENCY: z.coerce.number().int().min(1).max(200).default(20),
+    /**
+     * Days of raw check results kept before purge. Older days survive as daily
+     * aggregates. At least 30, since the 30-day statistics read raw results.
+     */
+    RETENTION_DAYS: z.coerce.number().int().min(30).max(365).default(30),
     /** Port of the worker's health endpoint (used by the Docker healthcheck). */
     WORKER_HEALTH_PORT: z.coerce.number().int().min(1).max(65_535).default(3001),
     /** Public URL of the web app, used for links in alerts. */

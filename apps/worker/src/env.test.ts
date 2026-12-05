@@ -36,3 +36,11 @@ describe('loadWorkerEnv', () => {
     ).toBe('123456:ABC-def_123');
   });
 });
+
+describe('RETENTION_DAYS', () => {
+  it('defaults to 30 and refuses less, since 30-day stats read raw results', () => {
+    expect(loadWorkerEnv(base).RETENTION_DAYS).toBe(30);
+    expect(() => loadWorkerEnv({ ...base, RETENTION_DAYS: '7' })).toThrow(EnvValidationError);
+    expect(loadWorkerEnv({ ...base, RETENTION_DAYS: '90' }).RETENTION_DAYS).toBe(90);
+  });
+});

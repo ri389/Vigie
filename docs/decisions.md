@@ -24,6 +24,7 @@ n'est pas effacée : elle est marquée « Remplacée par ADR-XXX ».
 | [016](#adr-016--seed-avec-historique-de-démonstration)                          | Seed avec historique de démonstration                                | Acceptée |
 | [017](#adr-017--exécution-des-vérifications-http)                               | Exécution des vérifications HTTP                                     | Acceptée |
 | [018](#adr-018--envoi-des-alertes)                                              | Envoi des alertes                                                    | Acceptée |
+| [019](#adr-019--statistiques-calculées-en-sql)                                  | Statistiques calculées en SQL                                        | Acceptée |
 
 ---
 
@@ -392,3 +393,40 @@ incident réel (transaction annulée) fait perdre confiance dans l'outil.
 un faux serveur d'API Telegram, cycle de vie complet de l'outbox sur Postgres,
 et test manuel de bout en bout : panne → incident → email reçu en moins d'une
 seconde.
+
+## ADR-019 : Statistiques calculées en SQL
+
+**Contexte.** Les règles de calcul sont définies et testées dans `@vigie/core`
+(ADR-014). Appliquées en JavaScript, elles obligeraient à charger jusqu'à
+86 400 résultats par moniteur pour un p95 sur 30 jours.
+
+**Options.**
+
+- Charger les résultats bruts et appeler `summarizeChecks`.
+- Écrire les agrégations en SQL (`count … FILTER`, `avg`,
+  `percentile_disc(0.95) WITHIN GROUP`) et laisser Postgres utiliser l'index
+  `(monitorId, checkedAt)`.
+
+**Décision.** Agrégations en SQL, avec `core` comme spécification de
+référence : un test d'intégration insère 1 440 résultats pseudo-aléatoires et
+vérifie que l'agrégat SQL est identique à `summarizeChecks`.
+`percentile_disc` correspond exactement à la méthode du rang le plus proche.
+
+**Détails.**
+
+- **Agrégation quotidienne** (00:10 UTC) : `INSERT … ON CONFLICT DO UPDATE` sur
+  les 3 derniers jours, ce qui absorbe les résultats tardifs. Au démarrage, le
+  worker ré-agrège toute la période de rétention pour rattraper un arrêt
+  prolongé. L'opération est idempotente.
+- **Purge** (00:30 UTC) : suppression par lots de 10 000 lignes pour garder des
+  transactions courtes. La limite est un début de journée : un jour n'est jamais
+  purgé à moitié. `RETENTION_DAYS` vaut au moins 30, car les statistiques sur
+  30 jours lisent les résultats bruts.
+- **Historique de 90 jours** : les jours passés viennent de `DailyStat`, hier et
+  aujourd'hui des résultats bruts (aujourd'hui est incomplet, et hier n'est pas
+  encore agrégé avant 00:10). Les deux sources ne se recouvrent jamais : aucun
+  double comptage, ce qu'un test vérifie.
+- **Courbes de l'administration** : regroupement en intervalles fixes avec
+  `date_bin`.
+- **Fuseau** : les horodatages sont stockés en UTC sans fuseau ; toutes les
+  bornes de jour sont en UTC.

@@ -1,4 +1,4 @@
-import { createDb } from '@vigie/db';
+import { aggregateRecentDays, createDb, purgeCheckResults } from '@vigie/db';
 import {
   QUEUE_NAMES,
   type CheckJob,
@@ -62,6 +62,19 @@ const maintenanceTasks: MaintenanceTask[] = [
     run: () => reconcileSchedules(db, checksQueue),
   },
   {
+    // Shortly after midnight UTC; the last 3 days are re-aggregated to absorb late results.
+    name: 'aggregate-daily-stats',
+    schedule: { pattern: '10 0 * * *', tz: 'UTC' },
+    run: async () => ({ rows: await aggregateRecentDays(db, new Date(), 3) }),
+  },
+  {
+    name: 'purge-check-results',
+    schedule: { pattern: '30 0 * * *', tz: 'UTC' },
+    run: async () => ({
+      deleted: await purgeCheckResults(db, { now: new Date(), retentionDays: env.RETENTION_DAYS }),
+    }),
+  },
+  {
     name: 'flush-outbox',
     schedule: { every: 60_000 },
     run: async () => {
@@ -118,6 +131,11 @@ const healthServer = await startHealthServer(env.WORKER_HEALTH_PORT, {
 });
 
 logger.info(await reconcileSchedules(db, checksQueue), 'Schedules reconciled at startup');
+// Catch up on days missed while the worker was down (idempotent).
+logger.info(
+  { rows: await aggregateRecentDays(db, new Date(), env.RETENTION_DAYS) },
+  'Daily statistics caught up',
+);
 await scheduleMaintenanceTasks(maintenanceQueue, maintenanceTasks);
 logger.info(
   { concurrency: env.CHECK_CONCURRENCY, alertChannels: Object.keys(notifiers) },
