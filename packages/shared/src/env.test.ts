@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { EnvValidationError, envFields, parseEnv } from './env';
+import { EnvValidationError, booleanEnv, envFields, optionalEnv, parseEnv } from './env';
 
 const schema = z.object({
   NODE_ENV: envFields.nodeEnv,
@@ -45,5 +45,25 @@ describe('parseEnv', () => {
     expect(() =>
       parseEnv(schema, { ...validSource, DATABASE_URL: 'mysql://localhost/vigie' }),
     ).toThrow(EnvValidationError);
+  });
+});
+
+describe('optionalEnv / booleanEnv', () => {
+  const flags = z.object({
+    TOKEN: optionalEnv(z.string().min(10)),
+    ENABLED: booleanEnv(false),
+  });
+
+  it('treats empty values as unset and applies boolean defaults', () => {
+    expect(parseEnv(flags, { TOKEN: '' })).toEqual({ TOKEN: undefined, ENABLED: false });
+  });
+
+  it('still validates provided values', () => {
+    expect(() => parseEnv(flags, { TOKEN: 'short' })).toThrow(EnvValidationError);
+    expect(() => parseEnv(flags, { ENABLED: 'yes' })).toThrow(EnvValidationError);
+    expect(parseEnv(flags, { TOKEN: '0123456789', ENABLED: 'true' })).toEqual({
+      TOKEN: '0123456789',
+      ENABLED: true,
+    });
   });
 });

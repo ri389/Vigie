@@ -30,6 +30,22 @@ export function parseEnv<TSchema extends z.ZodType>(
   throw new EnvValidationError(issues);
 }
 
+/**
+ * Treats an empty variable (`FOO=` in a .env file) as unset, so optional
+ * variables can be listed in .env.example without a value.
+ */
+export function optionalEnv<TSchema extends z.ZodType>(schema: TSchema) {
+  return z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
+}
+
+/** "true" / "false" environment flag. */
+export function booleanEnv(defaultValue: boolean) {
+  return z
+    .enum(['true', 'false'])
+    .default(defaultValue ? 'true' : 'false')
+    .transform((value) => value === 'true');
+}
+
 /** Reusable field schemas shared by the web app and the worker. */
 export const envFields = {
   nodeEnv: z.enum(['development', 'test', 'production']).default('development'),

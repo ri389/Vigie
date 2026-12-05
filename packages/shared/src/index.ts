@@ -1,2 +1,2 @@
-export { EnvValidationError, envFields, parseEnv } from './env';
+export { EnvValidationError, booleanEnv, envFields, optionalEnv, parseEnv } from './env';
 export * from './queues';

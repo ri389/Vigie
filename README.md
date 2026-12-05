@@ -40,7 +40,7 @@ pnpm test
 - [x] Step 1: Pure domain logic (incidents, uptime, statistics)
 - [x] Step 2: Database schema, migrations, seed
 - [x] Step 3: Check worker
-- [ ] Step 4: Email and Telegram alerts
+- [x] Step 4: Email and Telegram alerts
 - [ ] Step 5: Statistics and data retention
 - [ ] Step 6: Public status page
 - [ ] Step 7: Admin dashboard

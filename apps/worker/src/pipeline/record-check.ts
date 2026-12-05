@@ -6,6 +6,7 @@ import {
   type MonitorStatus,
 } from '@vigie/core';
 import type { Db } from '@vigie/db';
+import { enqueueIncidentNotifications } from '../notifications/outbox';
 
 export type IncidentChange =
   | {
@@ -26,6 +27,8 @@ export type RecordOutcome =
       previousState: MonitorState;
       nextState: MonitorState;
       changes: IncidentChange[];
+      /** Outbox entries created in the same transaction, to be delivered. */
+      notificationIds: string[];
     };
 
 interface LockedMonitorRow {
@@ -119,6 +122,8 @@ export async function recordCheck(
       }
     }
 
-    return { recorded: true, previousState, nextState, changes } as const;
+    const notificationIds = await enqueueIncidentNotifications(tx, changes);
+
+    return { recorded: true, previousState, nextState, changes, notificationIds } as const;
   });
 }

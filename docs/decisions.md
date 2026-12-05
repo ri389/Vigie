@@ -23,6 +23,7 @@ n'est pas effacée : elle est marquée « Remplacée par ADR-XXX ».
 | [015](#adr-015--prisma-7-adaptateur-pg-et-contraintes-sql-manuelles)            | Prisma 7, adaptateur pg et contraintes SQL manuelles                 | Acceptée |
 | [016](#adr-016--seed-avec-historique-de-démonstration)                          | Seed avec historique de démonstration                                | Acceptée |
 | [017](#adr-017--exécution-des-vérifications-http)                               | Exécution des vérifications HTTP                                     | Acceptée |
+| [018](#adr-018--envoi-des-alertes)                                              | Envoi des alertes                                                    | Acceptée |
 
 ---
 
@@ -352,3 +353,42 @@ fiabilité des statistiques et des alertes.
 
 **Conséquences.** Le worker est sans état : on peut le redémarrer à tout moment.
 L'arrêt propre (`SIGTERM`) laisse terminer les vérifications en cours.
+
+**Limite connue.** `fetch` refuse par spécification certains ports réputés
+dangereux (25, 6000, etc.). Un moniteur sur l'un de ces ports échoue avec
+l'erreur « bad port ». Ce cas est rare pour des sites et des API ; une
+vérification TCP (hors périmètre v1) le couvrira.
+
+## ADR-018 : Envoi des alertes
+
+**Contexte.** Une alerte perdue fait rater une panne ; une alerte envoyée sans
+incident réel (transaction annulée) fait perdre confiance dans l'outil.
+
+**Décisions.**
+
+- **Outbox transactionnelle** : les lignes `Notification` (une par canal actif)
+  sont créées dans la transaction qui ouvre ou ferme l'incident. Le job d'envoi
+  est ajouté juste après la validation de la transaction.
+- **Filet de sécurité** : une tâche de maintenance relance chaque minute les
+  notifications restées `PENDING` depuis plus de 2 minutes (job perdu lors d'un
+  arrêt). L'id du job est l'id de la notification : BullMQ ignore les doublons.
+- **Retries** : 5 tentatives avec backoff exponentiel (30 s, 1, 2, 4 min), assez
+  pour absorber une courte panne du serveur SMTP ou de Telegram. Après la
+  dernière, la notification passe à `FAILED` avec la dernière erreur, visible
+  dans l'administration.
+- **Erreurs définitives** : un canal dont le fournisseur n'est pas configuré
+  (par exemple Telegram sans jeton) échoue immédiatement, sans retry.
+- **Au moins une fois** : si le fournisseur accepte le message mais que le
+  processus s'arrête avant de l'enregistrer, le retry le renvoie. Une alerte en
+  double vaut mieux qu'une alerte manquante.
+- **Format** : texte brut, identique pour l'email et Telegram, avec l'heure en
+  UTC, la cause, la durée de la panne et un lien vers la page de statut. Pas de
+  balisage, donc rien à échapper.
+- **Fournisseurs** : SMTP via Nodemailer (n'importe quel fournisseur, Mailpit en
+  développement) et API Bot de Telegram via `fetch`. Les secrets restent dans
+  l'environnement ; la base ne stocke que les destinataires.
+
+**Vérifications.** Tests contre un vrai serveur SMTP (Mailpit en conteneur) et
+un faux serveur d'API Telegram, cycle de vie complet de l'outbox sur Postgres,
+et test manuel de bout en bout : panne → incident → email reçu en moins d'une
+seconde.

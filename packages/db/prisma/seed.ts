@@ -8,7 +8,7 @@
  *   Synthetic data is deterministic (seeded PRNG) and only ever written for past days.
  */
 import { addUtcDays, startOfUtcDay } from '@vigie/core';
-import { parseEnv } from '@vigie/shared';
+import { optionalEnv, parseEnv } from '@vigie/shared';
 import { z } from 'zod';
 import { createDb, type Db } from '../src/client';
 import type { HttpMethod } from '../src/generated/prisma/client';
@@ -23,6 +23,8 @@ const env = parseEnv(
       .enum(['true', 'false'])
       .default('false')
       .transform((value) => value === 'true'),
+    ALERT_EMAIL_TO: optionalEnv(z.email()),
+    ALERT_TELEGRAM_CHAT_ID: optionalEnv(z.string().regex(/^-?\d+$/, 'Must be a numeric chat id')),
   }),
 );
 
@@ -94,6 +96,30 @@ async function seedAdmin(db: Db): Promise<void> {
     update: { passwordHash },
   });
   console.log(`Admin account ready: ${env.ADMIN_EMAIL}`);
+}
+
+async function seedAlertChannels(db: Db): Promise<void> {
+  const channels = [
+    env.ALERT_EMAIL_TO && {
+      type: 'EMAIL' as const,
+      name: 'Default email',
+      target: env.ALERT_EMAIL_TO,
+    },
+    env.ALERT_TELEGRAM_CHAT_ID && {
+      type: 'TELEGRAM' as const,
+      name: 'Default Telegram',
+      target: env.ALERT_TELEGRAM_CHAT_ID,
+    },
+  ].filter((channel) => !!channel);
+
+  for (const channel of channels) {
+    await db.notificationChannel.upsert({
+      where: { type_target: { type: channel.type, target: channel.target } },
+      create: channel,
+      update: {},
+    });
+    console.log(`Alert channel ready: ${channel.type} ${channel.target}`);
+  }
 }
 
 async function seedHistory(db: Db, monitorId: string, demo: DemoMonitor, index: number) {
@@ -171,6 +197,7 @@ async function seedDemo(db: Db): Promise<void> {
 const db = createDb({ connectionString: env.DATABASE_URL, maxConnections: 2 });
 try {
   await seedAdmin(db);
+  await seedAlertChannels(db);
   await seedDemo(db);
 } finally {
   await db.$disconnect();

@@ -96,3 +96,41 @@ describe('recordCheck', () => {
     });
   });
 });
+
+describe('recordCheck: notification outbox', () => {
+  async function openAndResolve(monitorId: string) {
+    await recordCheck(db, monitorId, downResult());
+    const opened = await recordCheck(db, monitorId, downResult());
+    const resolved = await recordCheck(db, monitorId, upResult());
+    return { opened, resolved };
+  }
+
+  it('creates one notification per enabled channel on opening and on recovery', async () => {
+    const monitor = await createMonitor(db, { failureThreshold: 2 });
+    await db.notificationChannel.createMany({
+      data: [
+        { type: 'EMAIL', name: 'Me', target: 'me@example.com' },
+        { type: 'TELEGRAM', name: 'Phone', target: '42' },
+        { type: 'EMAIL', name: 'Old', target: 'old@example.com', enabled: false },
+      ],
+    });
+
+    const { opened, resolved } = await openAndResolve(monitor.id);
+
+    expect(opened.recorded && opened.notificationIds).toHaveLength(2);
+    expect(resolved.recorded && resolved.notificationIds).toHaveLength(2);
+    const events = await db.notification.groupBy({ by: ['event'], _count: true });
+    expect(Object.fromEntries(events.map((e) => [e.event, e._count]))).toEqual({
+      OPENED: 2,
+      RESOLVED: 2,
+    });
+    expect(await db.notification.count({ where: { state: 'PENDING' } })).toBe(4);
+  });
+
+  it('creates nothing when no channel is configured', async () => {
+    const monitor = await createMonitor(db, { failureThreshold: 2 });
+    const { opened } = await openAndResolve(monitor.id);
+    expect(opened.recorded && opened.notificationIds).toEqual([]);
+    expect(await db.notification.count()).toBe(0);
+  });
+});

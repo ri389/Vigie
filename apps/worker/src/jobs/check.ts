@@ -1,18 +1,25 @@
 import type { Db } from '@vigie/db';
-import { checkJobSchema } from '@vigie/shared';
-import type { Job } from 'bullmq';
+import { checkJobSchema, type NotificationJob } from '@vigie/shared';
+import type { Job, Queue } from 'bullmq';
 import { runHttpCheck } from '../checker/http-checker';
 import type { Logger } from '../logger';
+import { enqueueNotificationJobs } from '../notifications/queue';
 import { recordCheck, type RecordOutcome } from '../pipeline/record-check';
 
 export interface CheckProcessorDeps {
   db: Db;
   logger: Logger;
+  notificationsQueue: Queue<NotificationJob>;
   runCheck?: typeof runHttpCheck;
 }
 
 /** Runs the check of one monitor, records it and logs incident transitions. */
-export function createCheckProcessor({ db, logger, runCheck = runHttpCheck }: CheckProcessorDeps) {
+export function createCheckProcessor({
+  db,
+  logger,
+  notificationsQueue,
+  runCheck = runHttpCheck,
+}: CheckProcessorDeps) {
   return async (job: Pick<Job, 'data'>): Promise<RecordOutcome | null> => {
     const { monitorId } = checkJobSchema.parse(job.data);
 
@@ -38,6 +45,8 @@ export function createCheckProcessor({ db, logger, runCheck = runHttpCheck }: Ch
     const outcome = await recordCheck(db, monitorId, result);
 
     if (outcome.recorded) {
+      // If this enqueue is lost, the periodic outbox flush picks the notifications up.
+      await enqueueNotificationJobs(notificationsQueue, outcome.notificationIds);
       for (const change of outcome.changes) {
         logger.warn(
           { monitorId, monitor: monitor.name, incidentId: change.incidentId, event: change.event },
